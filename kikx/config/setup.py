@@ -50,7 +50,7 @@ PRE_INSTALL_APPS = {
   ),
   "com.kikx.florix": (
     "https://github.com/luvbyte/kikx-florix-app",
-    "v0.1.8", False
+    "v0.2.0", False
   )
 }
 
