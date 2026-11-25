@@ -34,50 +34,49 @@ class AppInstaller:
       )
     except Exception:
       raise Exception("Error parsing app.json")
-
-    self.target_path: Path = (
-      self.core.config.apps_path / self.manifest.name
-    ).resolve()
+    
+    # Safely join path
+    self.target_path = joinpath(self.core.config.apps_path, self.manifest.name)
 
     self.apps_base_path: Path = self.core.config.apps_path.resolve()
     self.apps_data_base_path: Path = self.core.config.apps_data_path.resolve()
 
-  @property
+    self.installed_app_manifest = load_app_manifest(self.core, self.app_name, raw=True) if self.is_app_installed else None
+
+  @property   # Get current app name 
   def app_name(self) -> str:
     return self.manifest.name.strip()
 
-  @property
+  @property   # If app is installed
   def is_app_installed(self) -> bool:
-    return self.target_path.exists()
+    return self.target_path.exists() and self.target_path.is_dir()
 
-  @property
+  @property   # If versions match
   def is_compatible(self) -> bool:
     return is_version_match(
       self.core.version,
       self.manifest.kikx_version,
     )
 
-  @property
+  @property   # Check is update
   def is_update(self) -> bool | dict:
     if not self.is_app_installed:
       return False
 
-    manifest = load_app_manifest(self.core, self.app_name, raw=True)
-    current_version = manifest.version
+    current_version = self.installed_app_manifest.version
     latest_version = self.manifest.version
 
     if is_update_available(current_version, latest_version):
       return {
         "current_version": current_version,
         "latest_version": latest_version,
-        "current_source": manifest.source,
+        "current_source": self.installed_app_manifest.source,
         "latest_source": self.manifest.source,
-        "previous_manifest": manifest,
       }
 
     return False
 
-  def get_source(self):
+  def get_source(self) -> dict | str:
     return self.manifest.source
 
   def get_manifest(self, keys_to_include=None) -> dict:
@@ -148,17 +147,9 @@ class AppInstaller:
 
     if not self.is_compatible:
       raise Exception("App is not compatible")
-
-    previous_manifest = load_app_manifest(
-      self.core,
-      self.app_name,
-      raw=True,
-    )
-
-    self._source_check(previous_manifest.source, source)
-
-    if not self.is_update:
-      raise Exception("App already installed")
+    
+    # Check source match
+    self._source_check(self.installed_app_manifest.source, source)
 
     backup_path = self.target_path.with_suffix(".backup")
 
@@ -186,11 +177,6 @@ class AppInstaller:
   # ---------------------- Install Steps
   def _create_app_directory(self) -> None:
     self.target_path.mkdir(parents=True, exist_ok=False)
-
-    resolved_target = self.target_path.resolve()
-
-    if not resolved_target.is_relative_to(self.apps_base_path):
-      raise ValueError("Unsafe target path detected")
 
   def _copy_include_files(self) -> None:
     base_path = self.src_path.resolve()

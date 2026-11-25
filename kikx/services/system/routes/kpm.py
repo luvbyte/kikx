@@ -184,6 +184,7 @@ async def _prepare_install(
     "temp_id": uid,
     "hash": file_hash,
     "manifest": installer.get_app_manifest(),
+    "installed_app_manifest": installer.installed_app_manifest,
     "is_update": installer.is_update,
     "app_installed": installer.is_app_installed,
     "is_compatible": installer.is_compatible,
@@ -235,9 +236,6 @@ async def prepare_install_storage_app(
   srv = router.get_srv()
 
   try:
-    # if not path.startswith("home://") || path.startswith("os://") || path.startswith("osr"):
-    #   srv.exception(400, f"Invalid path: {path}")
-
     source = core.config.resolve_path(path)
 
     if not source.is_file():
@@ -323,6 +321,7 @@ async def prepare_install_github_app(
       "temp_id": uid,
       "hash": file_hash,
       "manifest": installer.get_app_manifest(),
+      "installed_app_manifest": installer.installed_app_manifest,
       "source": source,
       "is_update": installer.is_update,
       "app_installed": installer.is_app_installed,
@@ -387,7 +386,7 @@ async def confirm_install_app(
     shutil.rmtree(temp_dir, ignore_errors=True)
 
     return {
-      "res": "ok",
+      "message": "success",
       "result": result,
     }
 

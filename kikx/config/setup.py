@@ -42,7 +42,7 @@ KIKX_CONFIG = {
 PRE_INSTALL_APPS = {
   "com.kikx.appstore": (
     "https://github.com/luvbyte/kikx-appstore-app",
-    "v0.1.0", True
+    "v0.1.1", True
   ),
   "com.kikx.explorer": (
     "https://github.com/luvbyte/kikx-explorer-app",
@@ -62,7 +62,7 @@ PRE_INSTALL_UI = {
   # Default UI
   "mui": (
     "https://github.com/luvbyte/kikx-mui",
-    "v0.4.5",
+    "v0.4.6",
     True
   ),
 }

@@ -2,6 +2,12 @@
 
 ## [0.4.6]
 
+### Added
+- Added re-install apps from kpm
+- Fixed kpm bugs
+
+## [0.4.6]
+
 ### Fixes
 
 - Type fixes
