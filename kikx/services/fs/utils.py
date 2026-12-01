@@ -10,14 +10,29 @@ from lib.utils import joinpath
 from .config import IMAGE_EXTENSIONS, FORMAT_MAP
 
 
-
-
 def to_list(value):
+  """Implement to list behavior for this module.
+
+  Args:
+    value (type not declared: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   return value if isinstance(value, list) else [value]
+
 
 # ---------------------- Path Info
 
+
 def get_path_info(path: Path, kikxpath: str) -> dict:
+  """Retrieve or resolve get path info from the current state or supplied inputs.
+
+  Args:
+    path (Path: supplied by the caller).
+    kikxpath (str: supplied by the caller).
+
+  Returns:
+    dict."""
   try:
     stat_result = path.stat()
   except OSError:
@@ -97,7 +112,15 @@ def get_path_info(path: Path, kikxpath: str) -> dict:
 
 # ---------------------- Unique Path
 
+
 def get_unique_path(path: str | Path) -> Path:
+  """Retrieve or resolve get unique path from the current state or supplied inputs.
+
+  Args:
+    path (str | Path: supplied by the caller).
+
+  Returns:
+    Path."""
   path = Path(path)
 
   if not path.exists():
@@ -118,10 +141,18 @@ def get_unique_path(path: str | Path) -> Path:
 
 
 # ---------------------- Thumbnail
-def generate_thumbnail(
-  path: Path,
-  size: tuple[int, int] = (200, 200),
-) -> Path | None:
+def generate_thumbnail(path: Path, size: tuple[int, int] = (200, 200)) -> Path | None:
+  """Implement generate thumbnail behavior for this module.
+
+  Args:
+    path (Path: supplied by the caller).
+    size (tuple[int, int]: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    Path | None."""
   if not path.exists() or not path.is_file():
     return None
 
@@ -163,7 +194,18 @@ def generate_thumbnail(
 
 # ---------------------- Delete Thumbnail
 
+
 def delete_thumbnail(path: Path) -> bool:
+  """Remove, close, or stop delete thumbnail and update lifecycle state.
+
+  Args:
+    path (Path: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    bool."""
   if not path.exists() or not path.is_file():
     return False
 
@@ -180,10 +222,7 @@ def delete_thumbnail(path: Path) -> bool:
   if path.parent.name == ".thumbnails":
     return False
 
-  thumbnail_path = joinpath(
-    path.parent / ".thumbnails",
-    path.name,
-  )
+  thumbnail_path = joinpath(path.parent / ".thumbnails", path.name)
 
   if not thumbnail_path.exists():
     return False

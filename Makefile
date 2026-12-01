@@ -32,6 +32,18 @@ setup: venv/.installed
 test: venv/.installed
 	$(PY_PATH) -m pytest
 
+coverage: venv/.installed
+	$(PY_PATH) -m pytest --cov=kikx --cov-report=term-missing
+
+lint: venv/.installed
+	$(PY_PATH) -m ruff check .
+
+format-check: venv/.installed
+	$(PY_PATH) -m ruff format --check .
+
+format: venv/.installed
+	$(PY_PATH) -m ruff format .
+
 clean:
 	rm -rf venv __pycache__ kikx/__pycache__ */__pycache__
 	@echo "Cleaned up."

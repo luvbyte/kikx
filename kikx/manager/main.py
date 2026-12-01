@@ -1,6 +1,6 @@
 import os
 
-from fastapi import  WebSocket, WebSocketDisconnect
+from fastapi import WebSocket, WebSocketDisconnect
 
 from lib.utils import import_relative_module
 
@@ -19,14 +19,26 @@ for file in os.listdir("manager/routes"):
 
     # attach router if exists
     if hasattr(module, "router"):
-      manager.router.include_router(getattr(module, "router"), prefix=f"/{module_name}", tags=[module_name.capitalize()])
+      manager.router.include_router(
+        module.router, prefix=f"/{module_name}", tags=[module_name.capitalize()]
+      )
 
 
 # Websocket router
 @manager.router.websocket("/client")
 async def websocket_client_endpoint(websocket: WebSocket):
+  """Implement websocket client endpoint behavior for this module. This is an async operation and must be awaited.
+
+  Args:
+    websocket (WebSocket: supplied by the caller).
+
+  Side Effects:
+    uses network or WebSocket communication.
+
+  Returns:
+    None."""
   await websocket.accept()
-  
+
   manager.on_connect(websocket)
 
   while True:
@@ -47,6 +59,3 @@ async def websocket_client_endpoint(websocket: WebSocket):
     pass
   finally:
     manager.on_disconnect(websocket)
-
-
-

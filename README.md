@@ -1,77 +1,91 @@
-# KIKX-Project
+# KIKX Backend
 
-⚠️ Note: KIKX is currently under active development. Features may change, break, or be incomplete as the project evolves.
+KIKX is a local application runtime with a FastAPI backend, virtual filesystem,
+service APIs, and WebSocket lifecycle management for browser applications.
+
+> KIKX is under active development. Preserve compatibility when integrating
+> with the SDK and MUI repositories; backend behavior is not yet stable.
 
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)
-![Version](https://img.shields.io/badge/version-0.4.0-orange.svg)
-![Status](https://img.shields.io/badge/status-in%20development-yellow)
 
-## 🚀 Overview
+## Requirements
 
-**Kikx** is as an application runtime environment where apps (built using HTML, CSS, and JavaScript) run inside isolated iframes, while the Kikx UI connects as a client to manage and launch them.
+- Python 3.12 or newer
+- `make` for the repository convenience commands
+- Docker with Compose for the container workflow
 
-## 🌟 Screenshots
-
-### MUI (default)
-
-![Mui Screenshot 1](docs/screenshots/kikx-mui-1.jpg)
-![Mui Screenshot 2](docs/screenshots/kikx-mui-2.jpg)
-
----
-
-## ⚙️ Installation & Setup
-
-Make sure Python 3.12+ is installed and make.
+## Local setup
 
 ```bash
-
-# close repo
 git clone https://github.com/luvbyte/kikx.git
-
 cd kikx
-
-# Setup (creates venv & fs)
 make setup
-
-# Start
 make run
-
 ```
 
----
+`make setup` creates `venv/` and initializes storage. The server defaults to
+`http://0.0.0.0:1303`.
 
-## 🐳 Docker
-
-Set a non-empty access key before starting the container:
+For development, create the environment and install development dependencies:
 
 ```bash
-export KIKX_ACCESS_KEY='replace-with-a-long-random-value'
+make venv
+venv/bin/python3 -m pip install -r requirements.txt -r requirements-dev.txt
+cd kikx
+../venv/bin/python3 -m uvicorn kikx:kikx_app --reload --host 0.0.0.0 --port 1303
+```
+
+## Storage
+
+The default storage root is `volumes/` for local development. It contains the
+installed apps, UI assets, configuration, data, logs, and virtual home areas.
+
+- `KIKX_VOLUMES` selects the storage root.
+- `KIKXFS` selects the storage directory name below that root.
+- Docker sets `KIKX_VOLUMES=/data` and `KIKXFS=kikxfs`.
+
+Docker startup initializes `config/kikx.json` only when it does not exist:
+
+```bash
+export KIKX_ACCESS_KEY='replace-with-a-password'
+export KIKX_USERNAME='kikx'
 docker compose up --build
 ```
 
-The first start initializes the persistent `kikx-data` volume. Later starts
-reuse its configuration, so changing `KIKX_ACCESS_KEY` does not change the
-access key in an already-initialized volume. The service is available on
-<http://localhost:1303>. The service runs as root inside
-the container so apps granted `sudo` can use their expected privileges; those
-privileges are container-scoped, but the app can access mounted data.
+Changing `KIKX_ACCESS_KEY` after initialization does not overwrite an existing
+configuration. Keep access keys out of source control and shell history where
+possible.
 
-## ✨ Features
+## Development commands
 
-- 🖥️ Virtual OS-like interface in the browser
-- ⚡ FastAPI backend for high-performance Python scripting
-- ✨ Frontend (MUI) built using Vue, TailwindCSS and DaisyUI
+```bash
+make test             # complete pytest suite
+make coverage         # pytest with terminal coverage report
+make lint             # ruff check
+make format-check     # formatting check
+make format           # apply Ruff formatting
+```
 
----
+Direct equivalents are:
 
-## 🚀 Technologies Used
+```bash
+venv/bin/python3 -m pytest
+venv/bin/python3 -m ruff check .
+venv/bin/python3 -m ruff format --check .
+```
 
-- **Backend:** Python 3, FastAPI
-- **Frontend:** Vue, TailwindCSS, DaisyUI
+## Documentation
 
----
+- [Architecture](docs/architecture.md)
+- [Configuration](docs/configuration.md)
+- [API reference](docs/api.md)
+- [Authentication and sessions](docs/authentication.md)
+- [Storage and services](docs/storage-and-services.md)
+- [Docker and deployment](docs/docker.md)
+- [Testing and contribution](docs/testing.md)
+- [Python source inventory](docs/reference/python-files.md)
 
-## 🔗 Related Projects
+## Related repositories
 
 - [KIKX-DOCS](https://github.com/luvbyte/kikx-docs)
 - [KIKX-APP-SDK](https://github.com/luvbyte/kikx-sdk)
@@ -79,4 +93,4 @@ privileges are container-scoped, but the app can access mounted data.
 
 ## License
 
-This project is licensed under the Apache License 2.0 - see the LICENSE file for details.
+Apache License 2.0. See [LICENCE](LICENCE).

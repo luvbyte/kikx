@@ -1,6 +1,3 @@
-from pydantic import BaseModel, Field
-from typing import Any, Literal
-
 from .kikx import SCHEMA
 
 MANAGER_KIKX_SCHEMA = SCHEMA.copy()
@@ -14,27 +11,12 @@ MANAGER_KIKX_SCHEMA["services"] = {
       "label": "Disabled Services",
       "description": "Select services to disable",
       "options": [
-        {
-          "label": "Proxy",
-          "value": "proxy",
-        },
-        {
-          "label": "File System",
-          "value": "fs",
-        },
-        {
-          "label": "Operating System",
-          "value": "os",
-        },
-        {
-          "label": "Key-Value Store",
-          "value": "kv",
-        },
-        {
-          "label": "Tasker",
-          "value": "tasker",
-        }
+        {"label": "Proxy", "value": "proxy"},
+        {"label": "File System", "value": "fs"},
+        {"label": "Operating System", "value": "os"},
+        {"label": "Key-Value Store", "value": "kv"},
+        {"label": "Tasker", "value": "tasker"},
       ],
-    },
+    }
   },
-  }
+}

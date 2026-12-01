@@ -13,11 +13,7 @@ srv = create_service(__file__)
 
 
 # ---------------------- Forward
-async def _forward_request(
-  method: str,
-  request: Request,
-  headers: dict,
-):
+async def _forward_request(method: str, request: Request, headers: dict):
   """Forward the request to the target URL and add CORS headers."""
   params = dict(request.query_params)
 
@@ -27,53 +23,38 @@ async def _forward_request(
     srv.exception(400, "Missing target URL in query parameter")
 
   try:
-    async with httpx.AsyncClient(
-      timeout=30,
-      follow_redirects=True,
-    ) as client:
+    async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
       if method in {"GET", "DELETE"}:
         response = await client.request(
-          method,
-          target_url,
-          headers=headers,
-          params=params,
+          method, target_url, headers=headers, params=params
         )
       else:
         body = await request.body()
 
         response = await client.request(
-          method,
-          target_url,
-          headers=headers,
-          params=params,
-          content=body,
+          method, target_url, headers=headers, params=params, content=body
         )
 
     response_headers = {
       key: value
       for key, value in response.headers.items()
-      if key.lower() not in {
-        "transfer-encoding",
-        "content-encoding",
-        "content-length",
-      }
+      if key.lower() not in {"transfer-encoding", "content-encoding", "content-length"}
     }
 
     # Add CORS headers for browser requests.
-    response_headers.update({
-      "Access-Control-Allow-Origin": "null",
-      "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, PATCH, OPTIONS",
-      "Access-Control-Allow-Headers": "Authorization, Content-Type",
-      "Access-Control-Allow-Credentials": "true",
-    })
+    response_headers.update(
+      {
+        "Access-Control-Allow-Origin": "null",
+        "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, PATCH, OPTIONS",
+        "Access-Control-Allow-Headers": "Authorization, Content-Type",
+        "Access-Control-Allow-Credentials": "true",
+      }
+    )
 
     return Response(
       content=response.content,
       status_code=response.status_code,
-      media_type=response.headers.get(
-        "content-type",
-        "application/octet-stream",
-      ),
+      media_type=response.headers.get("content-type", "application/octet-stream"),
       headers=response_headers,
     )
 
@@ -89,11 +70,16 @@ async def _forward_request(
 
 
 # ---------------------- Request
-async def forward_request(
-  method: str,
-  request: Request,
-):
-  client, app = srv.get_client_or_app(request)
+async def forward_request(method: str, request: Request):
+  """Send or emit forward request to the relevant consumer. This is an async operation and must be awaited.
+
+  Args:
+    method (str: supplied by the caller).
+    request (Request: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
+  _, app = srv.get_client_or_app(request)
 
   headers = dict(request.headers)
 
@@ -114,24 +100,59 @@ async def forward_request(
 # ---------------------- Routes
 @srv.router.get("/")
 async def proxy_get(request: Request):
+  """Implement proxy get behavior for this module. This is an async operation and must be awaited.
+
+  Args:
+    request (Request: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   return await forward_request("GET", request)
 
 
 @srv.router.post("/")
 async def proxy_post(request: Request):
+  """Implement proxy post behavior for this module. This is an async operation and must be awaited.
+
+  Args:
+    request (Request: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   return await forward_request("POST", request)
 
 
 @srv.router.put("/")
 async def proxy_put(request: Request):
+  """Implement proxy put behavior for this module. This is an async operation and must be awaited.
+
+  Args:
+    request (Request: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   return await forward_request("PUT", request)
 
 
 @srv.router.delete("/")
 async def proxy_delete(request: Request):
+  """Implement proxy delete behavior for this module. This is an async operation and must be awaited.
+
+  Args:
+    request (Request: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   return await forward_request("DELETE", request)
 
 
 @srv.router.patch("/")
 async def proxy_patch(request: Request):
+  """Implement proxy patch behavior for this module. This is an async operation and must be awaited.
+
+  Args:
+    request (Request: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   return await forward_request("PATCH", request)

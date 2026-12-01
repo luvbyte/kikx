@@ -2,13 +2,22 @@ import os
 import sys
 import pwd
 import grp
-from pathlib import Path
 
 from config.setup import KIKX_CONFIG, STORAGE_NAME, VOLUMES_PATH
 from core.setup.fs import SetupFS
 
 
 def initialize_storage() -> None:
+  """Implement initialize storage behavior for this module.
+
+  Side Effects:
+    touches authentication, credential, or privilege-sensitive state.
+
+  Returns:
+    None.
+
+  Raises:
+    RuntimeError: When the implementation explicitly raises this error."""
   storage_path = (VOLUMES_PATH / STORAGE_NAME).resolve()
   config_path = storage_path / "config" / "kikx.json"
 
@@ -17,9 +26,7 @@ def initialize_storage() -> None:
     if not access_key:
       raise RuntimeError("KIKX_ACCESS_KEY is required.")
 
-    username = os.environ.get(
-      "KIKX_USERNAME", KIKX_CONFIG["user"]["name"]
-    ).strip() # type: ignore
+    username = os.environ.get("KIKX_USERNAME", KIKX_CONFIG["user"]["name"]).strip()  # type: ignore
 
     if not username:
       raise RuntimeError("KIKX_USERNAME cannot be empty.")
@@ -29,14 +36,8 @@ def initialize_storage() -> None:
 
     config = {
       **KIKX_CONFIG,
-      "auth": {
-        **KIKX_CONFIG["auth"],
-        "access": access_key,
-      },
-      "user": {
-        **KIKX_CONFIG["user"],
-        "name": username,
-      },
+      "auth": {**KIKX_CONFIG["auth"], "access": access_key},
+      "user": {**KIKX_CONFIG["user"], "name": username},
     }
     setup.setup_config(config)
 

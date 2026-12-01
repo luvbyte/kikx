@@ -8,9 +8,20 @@ from lib.event import Events
 
 # ---------------------- Kikx Service
 
+
 class KikxService:
+  """Represent KikxService state and behavior. Instance state includes _events, _include_routes, _includes, config, desc, name, path, router."""
+
   def __init__(self, file: str, desc: str | None = None) -> None:
     # Service abs path
+    """Initialize the instance and configure its runtime state.
+
+    Args:
+      file (str: supplied by the caller).
+      desc (str | None: supplied by the caller).
+
+    Returns:
+      None; initializes instance state."""
     self.path: Path = Path(file).parent
 
     # Meta
@@ -35,15 +46,38 @@ class KikxService:
 
   # Service start
   async def on_start(self, core: Any) -> None:
+    """Implement on start behavior for KikxService. This is an async operation and must be awaited.
+
+    Args:
+      core (Any: supplied by the caller).
+
+    Returns:
+      None."""
     await self._events.emit("startup", core, ignore_errors=False)
 
   # Service close
   async def on_close(self, core: Any) -> None:
+    """Implement on close behavior for KikxService. This is an async operation and must be awaited.
+
+    Args:
+      core (Any: supplied by the caller).
+
+    Returns:
+      None."""
     await self._events.emit("shutdown", core, ignore_errors=False)
 
   # Include sub routes
   def include(self, router: APIRouter, prefix: str, tags: list | None = None) -> None:
-    router._srv = self # type: ignore
+    """Implement include behavior for KikxService.
+
+    Args:
+      router (APIRouter: supplied by the caller).
+      prefix (str: supplied by the caller).
+      tags (list | None: supplied by the caller).
+
+    Returns:
+      None."""
+    router._srv = self  # type: ignore
 
     self.router.include_router(router, prefix=prefix, tags=tags)
     self._include_routes[prefix] = router
@@ -54,20 +88,50 @@ class KikxService:
 
   # Get from includes
   def get(self, name: str) -> Any | None:
+    """Implement get behavior for KikxService.
+
+    Args:
+      name (str: supplied by the caller).
+
+    Returns:
+      Any | None."""
     return self._includes.get(name, None)
 
   # Raise HTTPException with status_code, detail
   def exception(self, status_code: int = 500, exception: str | Any = "Unknown Error"):
+    """Implement exception behavior for KikxService.
+
+    Args:
+      status_code (int: supplied by the caller).
+      exception (str | Any: supplied by the caller).
+
+    Returns:
+      None.
+
+    Raises:
+      HTTPException: When the implementation explicitly raises this error.
+      exception: When the implementation explicitly raises this error."""
     if isinstance(exception, HTTPException):
       raise exception
 
     raise HTTPException(status_code=status_code, detail=str(exception))
 
   def ok(self, message: str = "success"):
+    """Implement ok behavior for KikxService.
+
+    Args:
+      message (str: supplied by the caller).
+
+    Returns:
+      A value produced by the implementation; no explicit return annotation is present."""
     return {"message": message}
 
   # Get core instance
   def get_core(self) -> Any:
+    """Retrieve or resolve get core from the current state or supplied inputs.
+
+    Returns:
+      Any."""
     core = self.get("core")
 
     if core is None:
@@ -77,6 +141,13 @@ class KikxService:
 
   # Get client from request
   def get_client(self, request: Request) -> Any:
+    """Retrieve or resolve get client from the current state or supplied inputs.
+
+    Args:
+      request (Request: supplied by the caller).
+
+    Returns:
+      Any."""
     client_id = request.headers.get("kikx-client-id")
 
     if client_id is None:
@@ -92,6 +163,13 @@ class KikxService:
 
   # Get app + client from request
   def get_client_app(self, request: Request) -> tuple[Any, Any]:
+    """Retrieve or resolve get client app from the current state or supplied inputs.
+
+    Args:
+      request (Request: supplied by the caller).
+
+    Returns:
+      tuple[Any, Any]."""
     app_id = request.headers.get("kikx-app-id")
 
     if app_id is None:
@@ -108,6 +186,13 @@ class KikxService:
   # Get client / app from request
   # Client: (client, None) | App: (client, app)
   def get_client_or_app(self, request: Request) -> tuple[Any, Any]:
+    """Retrieve or resolve get client or app from the current state or supplied inputs.
+
+    Args:
+      request (Request: supplied by the caller).
+
+    Returns:
+      tuple[Any, Any]."""
     if "kikx-client-id" in request.headers:
       return self.get_client(request), None
 
@@ -118,11 +203,34 @@ class KikxService:
 
   # Add service event handler
   def add_event(self, event, func):
+    """Register add event in the relevant runtime collection.
+
+    Args:
+      event (type not declared: supplied by the caller).
+      func (type not declared: supplied by the caller).
+
+    Returns:
+      None."""
     self._events.add_event(event, func)
 
   # Add service event handler
   def on(self, event: str) -> Callable:
+    """Implement on behavior for KikxService.
+
+    Args:
+      event (str: supplied by the caller).
+
+    Returns:
+      Callable."""
+
     def wrapper(func: Callable) -> None:
+      """Implement wrapper behavior for this module.
+
+      Args:
+        func (Callable: supplied by the caller).
+
+        Returns:
+        None."""
       self.add_event(event, func)
 
     return wrapper
@@ -130,5 +238,15 @@ class KikxService:
 
 # ---------------------- Create service instance
 
+
 def create_service(file: str, *args, **kwargs) -> KikxService:
+  """Create or initialize create service and return or expose the resulting state.
+
+  Args:
+    file (str: supplied by the caller).
+    args (type not declared: additional positional arguments).
+    kwargs (type not declared: additional keyword arguments).
+
+  Returns:
+    KikxService."""
   return KikxService(file, *args, **kwargs)

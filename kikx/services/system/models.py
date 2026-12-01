@@ -9,6 +9,8 @@ EXTRATYPES = str | int | float | bool | list[str]
 
 # ---------------------- Alert
 class AlertModel(BaseModel):
+  """Represent AlertModel state and behavior. Base classes: BaseModel."""
+
   message: str
 
   uid: str | None = None
@@ -22,11 +24,15 @@ class AlertModel(BaseModel):
 
 # ---------------------- User Settings
 class UserSettingsModel(BaseModel):
+  """Represent UserSettingsModel state and behavior. Base classes: BaseModel."""
+
   settings: dict
 
 
 # ---------------------- Client App Event
 class ClientAppEventModel(BaseModel):
+  """Represent ClientAppEventModel state and behavior. Base classes: BaseModel."""
+
   app_id: str
   event: str
   payload: Any
@@ -34,6 +40,8 @@ class ClientAppEventModel(BaseModel):
 
 # ---------------------- Invoke
 class InvokeModel(BaseModel):
+  """Represent InvokeModel state and behavior. Base classes: BaseModel."""
+
   action: str
   payload: dict[str, Any]
   res_id: str | None = None

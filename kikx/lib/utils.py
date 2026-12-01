@@ -20,7 +20,17 @@ from packaging.specifiers import SpecifierSet, InvalidSpecifier
 
 # ---------------------- Run coro / func
 
+
 async def any_run(func, *args, **kwargs) -> Any:
+  """Implement any run behavior for this module. This is an async operation and must be awaited.
+
+  Args:
+    func (type not declared: supplied by the caller).
+    args (type not declared: additional positional arguments).
+    kwargs (type not declared: additional keyword arguments).
+
+  Returns:
+    Any."""
   if inspect.iscoroutinefunction(func):
     return await func(*args, **kwargs)
 
@@ -29,19 +39,37 @@ async def any_run(func, *args, **kwargs) -> Any:
 
 # ---------------------- Timestamp
 
+
 def get_timestamp() -> str:
+  """Retrieve or resolve get timestamp from the current state or supplied inputs.
+
+  Returns:
+    str."""
   return datetime.now(timezone.utc).isoformat()
 
 
 # ---------------------- UUID
 
+
 def generate_uuid() -> str:
+  """Implement generate uuid behavior for this module.
+
+  Returns:
+    str."""
   return uuid4().hex
 
 
 # ---------------------- Version checking
 
+
 def _convert_requirement(requirement: str) -> str:
+  """Implement the private convert requirement helper used by this module.
+
+  Args:
+    requirement (str: supplied by the caller).
+
+  Returns:
+    str."""
   requirement = requirement.strip()
 
   # caret (^)
@@ -71,6 +99,14 @@ def _convert_requirement(requirement: str) -> str:
 
 
 def is_version_match(current_version: str, requirement: str) -> bool:
+  """Return whether the is version match condition is satisfied.
+
+  Args:
+    current_version (str: supplied by the caller).
+    requirement (str: supplied by the caller).
+
+  Returns:
+    bool."""
   try:
     version = Version(current_version)
     spec = SpecifierSet(_convert_requirement(requirement))
@@ -80,6 +116,14 @@ def is_version_match(current_version: str, requirement: str) -> bool:
 
 
 def is_update_available(current_version: str, latest_version: str) -> bool:
+  """Return whether the is update available condition is satisfied.
+
+  Args:
+    current_version (str: supplied by the caller).
+    latest_version (str: supplied by the caller).
+
+  Returns:
+    bool."""
   try:
     return Version(latest_version) > Version(current_version)
   except InvalidVersion:
@@ -87,6 +131,7 @@ def is_update_available(current_version: str, latest_version: str) -> bool:
 
 
 # ---------------------- Modules
+
 
 def import_relative_module(path: str, name: str) -> Any:
   """
@@ -131,7 +176,18 @@ def dynamic_import(module_name: str, file_path: str | Path, cache: bool = False)
 
 # ---------------------- Websocket
 
+
 def is_websocket_connected(ws: WebSocket | None) -> bool:
+  """Return whether the is websocket connected condition is satisfied.
+
+  Args:
+    ws (WebSocket | None: supplied by the caller).
+
+  Side Effects:
+    uses network or WebSocket communication.
+
+  Returns:
+    bool."""
   if not isinstance(ws, WebSocket):
     return False
 
@@ -152,15 +208,15 @@ async def send_event(websocket: WebSocket | None, event: str, payload: Any) -> N
   """
   if websocket and is_websocket_connected(websocket):
     try:
-      await websocket.send_json({
-        "event": event,
-        "payload": payload() if callable(payload) else payload
-      })
+      await websocket.send_json(
+        {"event": event, "payload": payload() if callable(payload) else payload}
+      )
     except Exception:
       pass
 
 
 # ---------------------- Conversion
+
 
 def convert_to_base64(data: bytes) -> str:
   """
@@ -177,8 +233,13 @@ def convert_to_base64(data: bytes) -> str:
 
 # ---------------------- Path
 
+
 # Get project path
 def get_root_path() -> Path:
+  """Retrieve or resolve get root path from the current state or supplied inputs.
+
+  Returns:
+    Path."""
   return Path(__file__).resolve().parent.parent
 
 
@@ -215,6 +276,17 @@ def file_response(base: str | Path, *paths) -> FileResponse:
 
 
 def joinpath(base: str | Path, *parts) -> Path:
+  """Implement joinpath behavior for this module.
+
+  Args:
+    base (str | Path: supplied by the caller).
+    parts (type not declared: additional positional arguments).
+
+  Returns:
+    Path.
+
+  Raises:
+    HTTPException: When the implementation explicitly raises this error."""
   base = Path(base).resolve()
   target = base.joinpath(*parts).resolve()
 
@@ -225,6 +297,14 @@ def joinpath(base: str | Path, *parts) -> Path:
 
 
 def is_safe_path(base: str | Path, *parts) -> bool:
+  """Return whether the is safe path condition is satisfied.
+
+  Args:
+    base (str | Path: supplied by the caller).
+    parts (type not declared: additional positional arguments).
+
+  Returns:
+    bool."""
   base = Path(base).resolve()
   target = base.joinpath(*parts).resolve()
 

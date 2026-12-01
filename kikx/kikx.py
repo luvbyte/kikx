@@ -9,8 +9,13 @@ from contextlib import asynccontextmanager
 from pydantic import BaseModel, Field
 
 from fastapi import (
-  FastAPI, WebSocket, WebSocketDisconnect,
-  Request, Cookie, HTTPException, Form
+  FastAPI,
+  WebSocket,
+  WebSocketDisconnect,
+  Request,
+  Cookie,
+  HTTPException,
+  Form,
 )
 from fastapi.responses import RedirectResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -39,8 +44,7 @@ if not (STORAGE / "config/kikx.json").resolve().is_file():
   raise Exception("Invalid kikx storage path")
 
 setup_logging(
-  os.path.join(STORAGE, "logs"),
-  f"kikx_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
+  os.path.join(STORAGE, "logs"), f"kikx_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
 )
 
 logger = logging.getLogger(__name__)
@@ -48,18 +52,25 @@ logger = logging.getLogger(__name__)
 
 # ---------------------- Core App Initialization
 
+
 class KikxApp:
+  """Represent KikxApp state and behavior. Instance state includes core, router."""
+
   def __init__(self):
+    """Initialize the instance and configure its runtime state.
+
+    Side Effects:
+      touches authentication, credential, or privilege-sensitive state.
+
+    Returns:
+      None; initializes instance state."""
     self.core = Core(STORAGE, dev_mode=gconfig.kikx.dev_mode)
 
     if self.core.is_dev_mode:
       self.router = FastAPI(lifespan=self.lifespan)
     else:
       self.router = FastAPI(
-        lifespan=self.lifespan,
-        docs_url=None,
-        redoc_url=None,
-        openapi_url=None
+        lifespan=self.lifespan, docs_url=None, redoc_url=None, openapi_url=None
       )
 
     self.router.state.core = self.core
@@ -75,11 +86,22 @@ class KikxApp:
     )
 
     # Static files
-    self.router.mount("/share", StaticFiles(directory=self.core.config.share_path), name="share")
-    self.router.mount("/files", StaticFiles(directory=self.core.config.files_path), name="files")
+    self.router.mount(
+      "/share", StaticFiles(directory=self.core.config.share_path), name="share"
+    )
+    self.router.mount(
+      "/files", StaticFiles(directory=self.core.config.files_path), name="files"
+    )
 
   @asynccontextmanager
   async def lifespan(self, app: FastAPI):
+    """Implement lifespan behavior for KikxApp. This is an async operation and must be awaited.
+
+    Args:
+      app (FastAPI: supplied by the caller).
+
+    Returns:
+      None."""
     await self.core.on_start(app)
 
     self.core.scr.title("KIKX STARTED")
@@ -93,6 +115,15 @@ class KikxApp:
     await self.core.on_close()
 
   async def __call__(self, scope, receive, send):
+    """Implement Python special-method behavior for call. This is an async operation and must be awaited.
+
+    Args:
+      scope (type not declared: supplied by the caller).
+      receive (type not declared: supplied by the caller).
+      send (type not declared: supplied by the caller).
+
+    Returns:
+      None."""
     await self.router(scope, receive, send)
 
 
@@ -101,8 +132,20 @@ kikx_app = KikxApp()
 
 # ---------------------- Global exception handler
 
+
 @kikx_app.router.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
+  """Implement global exception handler behavior for this module. This is an async operation and must be awaited.
+
+  Args:
+    request (Request: supplied by the caller).
+    exc (Exception: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present.
+
+  Raises:
+    exc: When the implementation explicitly raises this error."""
   if request.scope["type"] == "websocket":
     raise exc
 
@@ -112,11 +155,7 @@ async def global_exception_handler(request: Request, exc: Exception):
     logger.error(f"Error({type(exc).__name__}): {exc}")
 
   return JSONResponse(
-    status_code=500,
-    content={
-      "success": False,
-      "detail": "Internal server error"
-    },
+    status_code=500, content={"success": False, "detail": "Internal server error"}
   )
 
 
@@ -133,20 +172,23 @@ for file in os.listdir("core/routes"):
 
     if hasattr(module, "router"):
       kikx_app.router.include_router(
-        getattr(module, "router"),
-        prefix=f"/{module_name}",
-        tags=[module_name.capitalize()]
+        module.router, prefix=f"/{module_name}", tags=[module_name.capitalize()]
       )
 
 
 # ---------------------- Models
 
+
 class CloseAppModel(BaseModel):
+  """Represent CloseAppModel state and behavior. Base classes: BaseModel."""
+
   app_id: str = Field(..., description="App ID")
   client_id: str = Field(..., description="Client ID")
 
 
 class OpenAppModel(BaseModel):
+  """Represent OpenAppModel state and behavior. Base classes: BaseModel."""
+
   name: str = Field(..., description="App name")
   client_id: str = Field(..., description="Client ID")
   options: AppOptionsModel = Field(default_factory=AppOptionsModel)
@@ -154,13 +196,32 @@ class OpenAppModel(BaseModel):
 
 # ---------------------- Auth Routes
 
+
 @kikx_app.router.get("/login", tags=["Auth"])
 def login_page():
+  """Implement login page behavior for this module.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   return file_response("web/auth", "login.html")
 
 
 @kikx_app.router.post("/login", tags=["Auth"])
 def login(access: str = Form(...), ui: str = Form(...)):
+  """Implement login behavior for this module.
+
+  Args:
+    access (str: supplied by the caller).
+    ui (str: supplied by the caller).
+
+  Side Effects:
+    touches authentication, credential, or privilege-sensitive state.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present.
+
+  Raises:
+    HTTPException: When the implementation explicitly raises this error."""
   if not kikx_app.core.user.is_ui_exists(ui):
     raise HTTPException(404, "UI not found")
 
@@ -168,10 +229,7 @@ def login(access: str = Form(...), ui: str = Form(...)):
 
   response = JSONResponse(content={"message": "Login successful"})
   response.set_cookie(
-    key="access_token",
-    value=access_token,
-    httponly=True,
-    samesite="strict"
+    key="access_token", value=access_token, httponly=True, samesite="strict"
   )
 
   return response
@@ -179,6 +237,13 @@ def login(access: str = Form(...), ui: str = Form(...)):
 
 @kikx_app.router.get("/logout", tags=["Auth"])
 def logout():
+  """Implement logout behavior for this module.
+
+  Side Effects:
+    touches authentication, credential, or privilege-sensitive state.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   response = RedirectResponse("/login")
   response.delete_cookie("access_token")
   return response
@@ -186,23 +251,21 @@ def logout():
 
 # ---------------------- App Lifecycle
 
+
 @kikx_app.router.post("/open-app")
 async def open_app(app_model: OpenAppModel):
   """Open app using name"""
   try:
     app, info = await kikx_app.core.open_app(
-      app_model.client_id,
-      app_model.name,
-      app_model.options
+      app_model.client_id, app_model.name, app_model.options
     )
 
     return {
       "id": app.id,
       "url": f"/app/{app.id}/index.html",
       "iframe": app.config.iframe.get_dict(),
-      "splash": app.config.iframe,
       "manifest": info,
-      "isSudo": app.is_sudo
+      "isSudo": app.is_sudo,
     }
 
   except HTTPException:
@@ -210,7 +273,7 @@ async def open_app(app_model: OpenAppModel):
     raise
   except Exception as e:
     logger.exception(f"Error opening app ({app_model.name}) {e}")
-    raise HTTPException(500, str(e))
+    raise HTTPException(500, str(e)) from e
 
 
 @kikx_app.router.post("/close-app")
@@ -231,10 +294,11 @@ async def close_app(app_model: CloseAppModel):
     raise
   except Exception as e:
     logger.exception(f"Error closing app ({app_model.app_id}) {e}")
-    raise HTTPException(500, str(e))
+    raise HTTPException(500, str(e)) from e
 
 
 # ---------------------- File Routes
+
 
 @kikx_app.router.get("/app/{app_id}/{path:path}")
 def app_file(app_id: str, path: str, starting: bool = False):
@@ -244,7 +308,11 @@ def app_file(app_id: str, path: str, starting: bool = False):
   if not client or not app:
     raise HTTPException(401, "App not found")
 
-  path = path.replace("_app/", "") if path.startswith("_app/") else f"{app.manifest.web}/{path}"
+  path = (
+    path.replace("_app/", "")
+    if path.startswith("_app/")
+    else f"{app.manifest.web}/{path}"
+  )
 
   return file_response(app.app_path, path)
 
@@ -276,8 +344,23 @@ def root_page():
 
 # ---------------------- WebSockets
 
+
 @kikx_app.router.websocket("/app/{app_id}")
 async def apps_websocket_endpoint(websocket: WebSocket, app_id: str):
+  """Implement apps websocket endpoint behavior for this module. This is an async operation and must be awaited.
+
+  Args:
+    websocket (WebSocket: supplied by the caller).
+    app_id (str: supplied by the caller).
+
+  Side Effects:
+    uses network or WebSocket communication.
+
+  Returns:
+    None.
+
+  Raises:
+    PermissionError: When the implementation explicitly raises this error."""
   await websocket.accept()
 
   client, app = kikx_app.core.get_client_app_by_id(app_id)
@@ -345,12 +428,27 @@ async def apps_websocket_endpoint(websocket: WebSocket, app_id: str):
 async def websocket_client_endpoint(
   websocket: WebSocket,
   client_id: Optional[str] = None,
-  access_token: str = Cookie(None)
+  access_token: str = Cookie(None),
 ):
+  """Implement websocket client endpoint behavior for this module. This is an async operation and must be awaited.
+
+  Args:
+    websocket (WebSocket: supplied by the caller).
+    client_id (Optional[str]: supplied by the caller).
+    access_token (str: supplied by the caller).
+
+  Side Effects:
+    uses network or WebSocket communication; touches authentication, credential, or privilege-sensitive state.
+
+  Returns:
+    None.
+
+  Raises:
+    PermissionError: When the implementation explicitly raises this error."""
   await websocket.accept()
 
   try:
-    logger.info(f"WebSocket(Client) Connect Attempt (ID: {client_id}) (Access: {access_token})")
+    logger.info("WebSocket(Client) Connect Attempt (ID: %s)", client_id)
 
     event_name = "reconnected"
 
@@ -368,9 +466,7 @@ async def websocket_client_endpoint(
 
     await client.connect_websocket(websocket)
 
-    await client.send_event(event_name, {
-      "client_id": client.id
-    })
+    await client.send_event(event_name, {"client_id": client.id})
 
   except PermissionError as e:
     logger.exception(f"WebSocket(Client) Connect Permission Error: {str(e)}")

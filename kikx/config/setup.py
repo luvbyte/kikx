@@ -1,5 +1,4 @@
 import os
-from sys import argv
 from pathlib import Path
 
 from lib.utils import get_root_path
@@ -21,18 +20,11 @@ KIKX_CONFIG = {
     "port": 1303,
     "log_level": "error",
     "access_log": False,
-    "timeout": 3
+    "timeout": 3,
   },
-  "auth": {
-    "access": "kikx",
-    "ui": "mui"
-  },
-  "user": {
-    "name": "kikx"
-  },
-  "services": {
-    "disabled": []
-  }
+  "auth": {"access": "kikx", "ui": "mui"},
+  "user": {"name": "kikx"},
+  "services": {"disabled": []},
 }
 
 # ----------------------------------
@@ -40,18 +32,9 @@ KIKX_CONFIG = {
 # ----------------------------------
 # name: (repo, tag, required: bool)
 PRE_INSTALL_APPS = {
-  "com.kikx.appstore": (
-    "https://github.com/luvbyte/kikx-appstore-app",
-    "v0.1.1", True
-  ),
-  "com.kikx.explorer": (
-    "https://github.com/luvbyte/kikx-explorer-app",
-    "v0.1.9", True
-  ),
-  "com.kikx.florix": (
-    "https://github.com/luvbyte/kikx-florix-app",
-    "v0.2.0", False
-  )
+  "com.kikx.appstore": ("https://github.com/luvbyte/kikx-appstore-app", "v0.1.1", True),
+  "com.kikx.explorer": ("https://github.com/luvbyte/kikx-explorer-app", "v0.1.9", True),
+  "com.kikx.florix": ("https://github.com/luvbyte/kikx-florix-app", "v0.2.0", False),
 }
 
 # ----------------------------------
@@ -60,22 +43,15 @@ PRE_INSTALL_APPS = {
 # name: (repo, tag, required: bool)
 PRE_INSTALL_UI = {
   # Default UI
-  "mui": (
-    "https://github.com/luvbyte/kikx-mui",
-    "v0.4.6",
-    True
-  ),
+  "mui": ("https://github.com/luvbyte/kikx-mui", "v0.4.6", True)
 }
 
 # ----------------------------------
 # ADMIN APPS
 # ----------------------------------
-ADMIN_APPS = [
-  "com.kikx.appstore",
-  "com.kikx.explorer"
-]
+ADMIN_APPS = ["com.kikx.appstore", "com.kikx.explorer"]
 
 # ----------------------------------
 # ADMIN UI
 # ----------------------------------
-ADMIN_UIS = [ "mui" ]
+ADMIN_UIS = ["mui"]

@@ -22,7 +22,7 @@ from lib.utils import joinpath
 from lib.service import create_service
 
 from .expose import ExposedPaths
-from .config import IMAGE_EXTENSIONS 
+from .config import IMAGE_EXTENSIONS
 
 from .models import (
   FileWriteRequest,
@@ -33,14 +33,14 @@ from .models import (
   DeleteListModel,
   FileCreateRequest,
   ExposeRouteModel,
-  BatchExposeRouteModel
+  BatchExposeRouteModel,
 )
 from .utils import (
   to_list,
   get_path_info,
   get_unique_path,
   generate_thumbnail,
-  delete_thumbnail
+  delete_thumbnail,
 )
 
 
@@ -63,6 +63,13 @@ thumbnail_lock = Lock()
 
 
 def queue_thumbnail(path: Path):
+  """Implement queue thumbnail behavior for this module.
+
+  Args:
+    path (Path: supplied by the caller).
+
+  Returns:
+    None."""
   thumb = path.parent / ".thumbnails" / path.name
 
   if thumb.exists():
@@ -77,6 +84,10 @@ def queue_thumbnail(path: Path):
 
 
 def thumbnail_worker():
+  """Implement thumbnail worker behavior for this module.
+
+  Returns:
+    None."""
   while True:
     path = thumbnail_queue.get()
 
@@ -97,7 +108,15 @@ Thread(target=thumbnail_worker, daemon=True).start()
 
 # Helpers
 
+
 def ensure_filename(filename: str):
+  """Create or initialize ensure filename and return or expose the resulting state.
+
+  Args:
+    filename (str: supplied by the caller).
+
+  Returns:
+    None."""
   if not filename or filename in {".", ".."}:
     srv.exception(400, "Invalid filename")
 
@@ -107,13 +126,19 @@ def ensure_filename(filename: str):
 
 
 def ensure_not_inside(source: Path, destination: Path):
+  """Create or initialize ensure not inside and return or expose the resulting state.
+
+  Args:
+    source (Path: supplied by the caller).
+    destination (Path: supplied by the caller).
+
+  Returns:
+    None."""
   if not source.is_dir():
     return
 
   try:
-    destination.resolve(strict=False).relative_to(
-      source.resolve(strict=False)
-    )
+    destination.resolve(strict=False).relative_to(source.resolve(strict=False))
   except ValueError:
     return
 
@@ -121,6 +146,13 @@ def ensure_not_inside(source: Path, destination: Path):
 
 
 def safe_delete_thumbnail(path: Path):
+  """Implement safe delete thumbnail behavior for this module.
+
+  Args:
+    path (Path: supplied by the caller).
+
+  Returns:
+    None."""
   try:
     delete_thumbnail(path)
   except Exception:
@@ -128,13 +160,25 @@ def safe_delete_thumbnail(path: Path):
 
 
 def _file_timestamp(timestamp):
-  return datetime.fromtimestamp(
-    timestamp,
-    timezone.utc
-  ).isoformat()
+  """Implement the private file timestamp helper used by this module.
+
+  Args:
+    timestamp (type not declared: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
+  return datetime.fromtimestamp(timestamp, timezone.utc).isoformat()
 
 
 def _safe_archive_member(base, member):
+  """Implement the private safe archive member helper used by this module.
+
+  Args:
+    base (type not declared: supplied by the caller).
+    member (type not declared: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   base = Path(base).resolve()
 
   target = (base / member).resolve()
@@ -148,11 +192,16 @@ def _safe_archive_member(base, member):
 
 
 def _directory_snapshot(path):
+  """Implement the private directory snapshot helper used by this module.
+
+  Args:
+    path (type not declared: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   snapshot = {}
 
-  root_path = str(
-    Path(path).resolve()
-  )
+  root_path = str(Path(path).resolve())
 
   stack = [root_path]
 
@@ -163,24 +212,13 @@ def _directory_snapshot(path):
       with os.scandir(current) as entries:
         for entry in entries:
           try:
-            stat = entry.stat(
-              follow_symlinks=False
-            )
+            stat = entry.stat(follow_symlinks=False)
 
-            is_dir = entry.is_dir(
-              follow_symlinks=False
-            )
+            is_dir = entry.is_dir(follow_symlinks=False)
 
-            relative_path = os.path.relpath(
-              entry.path,
-              root_path
-            )
+            relative_path = os.path.relpath(entry.path, root_path)
 
-            snapshot[relative_path] = (
-              stat.st_mtime_ns,
-              stat.st_size,
-              is_dir
-            )
+            snapshot[relative_path] = (stat.st_mtime_ns, stat.st_size, is_dir)
 
             if is_dir:
               stack.append(entry.path)
@@ -196,7 +234,17 @@ def _directory_snapshot(path):
 
 # Resolve
 
+
 def check_storage(fs_config, storage, permission_type) -> bool:
+  """Return whether the check storage condition is satisfied.
+
+  Args:
+    fs_config (type not declared: supplied by the caller).
+    storage (type not declared: supplied by the caller).
+    permission_type (type not declared: supplied by the caller).
+
+  Returns:
+    bool."""
   if fs_config is None:
     return False
 
@@ -209,6 +257,18 @@ def check_storage(fs_config, storage, permission_type) -> bool:
 
 
 def resolve_app_path(app, path: str, read: bool) -> Path:
+  """Retrieve or resolve resolve app path from the current state or supplied inputs.
+
+  Args:
+    app (type not declared: supplied by the caller).
+    path (str: supplied by the caller).
+    read (bool: supplied by the caller).
+
+  Side Effects:
+    touches authentication, credential, or privilege-sensitive state.
+
+  Returns:
+    Path."""
   core = srv.get_core()
 
   if not app.config.has_service("fs"):
@@ -251,27 +311,49 @@ def resolve_app_path(app, path: str, read: bool) -> Path:
 
   permission = "read" if read else "write"
 
-  if not check_storage(
-    app.config.get_service_config("fs"),
-    protocol,
-    permission,
-  ):
+  if not check_storage(app.config.get_service_config("fs"), protocol, permission):
     srv.exception(400, f"Permission denied for {protocol}")
 
   return joinpath(path_maps[protocol], full_path)
 
 
 def resolve_client_path(client, path: str) -> Path:
+  """Retrieve or resolve resolve client path from the current state or supplied inputs.
+
+  Args:
+    client (type not declared: supplied by the caller).
+    path (str: supplied by the caller).
+
+  Returns:
+    Path."""
   core = srv.get_core()
   return core.config.resolve_path(path)
 
 
 def resolve_path(request: Request, path: str, read: bool = False) -> Path:
+  """Retrieve or resolve resolve path from the current state or supplied inputs.
+
+  Args:
+    request (Request: supplied by the caller).
+    path (str: supplied by the caller).
+    read (bool: supplied by the caller).
+
+  Returns:
+    Path."""
   client, app = srv.get_client_or_app(request)
   return resolve_app_path(app, path, read) if app else resolve_client_path(client, path)
 
 
 def convert_path(request, path, path_type="virtual"):
+  """Transform or normalize convert path data.
+
+  Args:
+    request (type not declared: supplied by the caller).
+    path (type not declared: supplied by the caller).
+    path_type (type not declared: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   if not isinstance(path, str):
     srv.exception(400, "Path must be a string")
 
@@ -294,61 +376,63 @@ def convert_path(request, path, path_type="virtual"):
       "root://",
       "os://",
       "osr://",
-      "home://"
+      "home://",
     ]
 
     for protocol in protocols:
       try:
-        root_path = resolve_path(
-          request,
-          protocol,
-          True
-        ).resolve()
+        root_path = resolve_path(request, protocol, True).resolve()
 
         try:
-          relative = absolute_path.relative_to(
-            root_path
-          )
+          relative = absolute_path.relative_to(root_path)
         except ValueError:
           continue
 
         if str(relative) == ".":
           return protocol
 
-        return (
-          f"{protocol}"
-          f"{relative.as_posix()}"
-        )
+        return f"{protocol}{relative.as_posix()}"
 
       except Exception:
         continue
 
-    srv.exception(
-      400,
-      "Path is outside KIKX virtual paths"
-    )
+    srv.exception(400, "Path is outside KIKX virtual paths")
 
   # KIKX virtual path -> absolute OS path
-  absolute_path = resolve_path(
-    request,
-    path,
-    True
-  )
+  absolute_path = resolve_path(request, path, True)
 
   return str(Path(absolute_path).resolve())
 
 
 # Lifecycle
 
+
 @srv.on("startup")
 def startup(core):
+  """Implement startup behavior for this module.
+
+  Args:
+    core (type not declared: supplied by the caller).
+
+  Returns:
+    None."""
   core.events.add_event("app:close", expose.clear_app)
   core.events.add_event("client:close", expose.clear_client)
 
+
 # Thumbnail
+
 
 @srv.router.get("/thumbnail")
 def thumbnail(request: Request, filename: str):
+  """Implement thumbnail behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    filename (str: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   path = Path(resolve_path(request, filename, True))
 
   thumbnail_path = path.parent / ".thumbnails" / path.name
@@ -357,12 +441,11 @@ def thumbnail(request: Request, filename: str):
   if not file_path.is_file():
     srv.exception(404, "File not found")
 
-  return FileResponse(
-    file_path,
-    media_type="application/octet-stream",
-  )
+  return FileResponse(file_path, media_type="application/octet-stream")
+
 
 # List
+
 
 @srv.router.get("/list-simple")
 def simple_list(
@@ -375,6 +458,20 @@ def simple_list(
   search: str = "",
   hidden: bool = True,
 ):
+  """Implement simple list behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    directory (str: supplied by the caller).
+    sort (str: supplied by the caller).
+    asc (bool: supplied by the caller).
+    filter (str: supplied by the caller).
+    extensions (str: supplied by the caller).
+    search (str: supplied by the caller).
+    hidden (bool: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   dir_path = resolve_path(request, directory, True)
 
   sort = sort.lower()
@@ -438,14 +535,16 @@ def simple_list(
             modified = stat_result.st_mtime
           except OSError:
             continue
-        
+
         relative_path = os.path.relpath(entry.path, dir_path)
         if directory.endswith("://"):
           kikxpath = f"{directory}{relative_path}"
-        else: 
+        else:
           kikxpath = f"{directory.rstrip('/')}/{relative_path.lstrip('/')}"
 
-        entries.append((name, entry.path, is_file, is_dir, suffix, size, modified, kikxpath))
+        entries.append(
+          (name, entry.path, is_file, is_dir, suffix, size, modified, kikxpath)
+        )
 
   except FileNotFoundError:
     srv.exception(404, "Directory not found")
@@ -474,16 +573,13 @@ def simple_list(
       "suffix": suffix,
       # only works if sort is size
       "size": size,
-      "modified": modified
+      "modified": modified,
     }
     for name, path, is_file, is_dir, suffix, size, modified, kikxpath in entries
   ]
 
-  return {
-    "directory": directory,
-    "count": len(files),
-    "files": files,
-  }
+  return {"directory": directory, "count": len(files), "files": files}
+
 
 @srv.router.get("/list")
 def list_files(
@@ -498,6 +594,22 @@ def list_files(
   search: str = "",
   thumbnails: bool = False,
 ):
+  """Retrieve or resolve list files from the current state or supplied inputs.
+
+  Args:
+    request (Request: supplied by the caller).
+    directory (str: supplied by the caller).
+    offset (int: supplied by the caller).
+    limit (int: supplied by the caller).
+    sort (str: supplied by the caller).
+    asc (bool: supplied by the caller).
+    filter (str: supplied by the caller).
+    extensions (str: supplied by the caller).
+    search (str: supplied by the caller).
+    thumbnails (bool: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   dir_path = Path(resolve_path(request, directory, True))
 
   offset = max(0, offset)
@@ -548,16 +660,33 @@ def list_files(
           continue
 
     if sort == "name":
-      entries.sort(key=lambda e: (not e.is_dir(follow_symlinks=False), e.name.lower()), reverse=not asc)
+      entries.sort(
+        key=lambda e: (not e.is_dir(follow_symlinks=False), e.name.lower()),
+        reverse=not asc,
+      )
     elif sort == "size":
-      entries.sort(key=lambda e: (not e.is_dir(follow_symlinks=False), e.stat(follow_symlinks=False).st_size), reverse=not asc)
+      entries.sort(
+        key=lambda e: (
+          not e.is_dir(follow_symlinks=False),
+          e.stat(follow_symlinks=False).st_size,
+        ),
+        reverse=not asc,
+      )
     elif sort == "modified":
-      entries.sort(key=lambda e: (not e.is_dir(follow_symlinks=False), e.stat(follow_symlinks=False).st_mtime), reverse=not asc)
+      entries.sort(
+        key=lambda e: (
+          not e.is_dir(follow_symlinks=False),
+          e.stat(follow_symlinks=False).st_mtime,
+        ),
+        reverse=not asc,
+      )
     else:
       srv.exception(400, "Invalid sort field")
 
     total = len(entries)
-    selected = entries[offset:] if list_limit is None else entries[offset:offset + list_limit]
+    selected = (
+      entries[offset:] if list_limit is None else entries[offset : offset + list_limit]
+    )
 
     files = []
 
@@ -568,12 +697,16 @@ def list_files(
         relative_path = os.path.relpath(entry.path, dir_path)
         if directory.endswith("://"):
           kikxpath = f"{directory}{relative_path}"
-        else: 
+        else:
           kikxpath = f"{directory.rstrip('/')}/{relative_path.lstrip('/')}"
 
         files.append(get_path_info(path, kikxpath))
-        
-        if thumbnails and entry.is_file(follow_symlinks=False) and path.suffix.lower() in IMAGE_EXTENSIONS:
+
+        if (
+          thumbnails
+          and entry.is_file(follow_symlinks=False)
+          and path.suffix.lower() in IMAGE_EXTENSIONS
+        ):
           queue_thumbnail(path)
 
       except OSError:
@@ -606,7 +739,9 @@ def list_files(
     logger.exception("Failed to list directory: %s", directory)
     srv.exception(500, "Failed to list directory")
 
+
 # Search
+
 
 @srv.router.get("/search")
 def search_files(
@@ -618,6 +753,19 @@ def search_files(
   hidden: bool = True,
   max_results: int = -1,
 ):
+  """Retrieve or resolve search files from the current state or supplied inputs.
+
+  Args:
+    request (Request: supplied by the caller).
+    directory (str: supplied by the caller).
+    search (str: supplied by the caller).
+    filter (str: supplied by the caller).
+    extensions (str: supplied by the caller).
+    hidden (bool: supplied by the caller).
+    max_results (int: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   dir_path = resolve_path(request, directory, True)
 
   search = search.strip().lower()
@@ -638,9 +786,7 @@ def search_files(
 
   if extensions:
     extension_set = {
-      ext.strip().lower()
-      if ext.strip().startswith(".")
-      else f".{ext.strip().lower()}"
+      ext.strip().lower() if ext.strip().startswith(".") else f".{ext.strip().lower()}"
       for ext in extensions.split(",")
       if ext.strip()
     }
@@ -655,19 +801,13 @@ def search_files(
 
   root_path = str(dir_path)
 
-  while stack and (
-    max_results == -1 or len(results) < max_results
-  ):
+  while stack and (max_results == -1 or len(results) < max_results):
     current = stack.pop()
 
     try:
       with os.scandir(current) as entries:
         for entry in entries:
-
-          if (
-            max_results != -1
-            and len(results) >= max_results
-          ):
+          if max_results != -1 and len(results) >= max_results:
             break
 
           name = entry.name
@@ -677,20 +817,15 @@ def search_files(
             continue
 
           try:
-            is_dir = entry.is_dir(
-              follow_symlinks=False
-            )
+            is_dir = entry.is_dir(follow_symlinks=False)
 
-            is_file = entry.is_file(
-              follow_symlinks=False
-            )
+            is_file = entry.is_file(follow_symlinks=False)
 
           except OSError:
             continue
 
           # Directory
           if is_dir:
-
             # Search result for directories.
             if filter in {"all", "directories"}:
               name_lower = name.lower()
@@ -698,22 +833,12 @@ def search_files(
               if not search or search in name_lower:
                 entry_path = entry.path
 
-                relative_path = os.path.relpath(
-                  entry_path,
-                  root_path,
-                )
+                relative_path = os.path.relpath(entry_path, root_path)
 
-                kikxpath = (
-                  f"{directory.rstrip('/')}/{relative_path}"
-                )
+                kikxpath = f"{directory.rstrip('/')}/{relative_path}"
 
                 try:
-                  results.append(
-                    get_path_info(
-                      Path(entry_path),
-                      kikxpath,
-                    )
-                  )
+                  results.append(get_path_info(Path(entry_path), kikxpath))
 
                 except OSError:
                   pass
@@ -747,35 +872,21 @@ def search_files(
               continue
 
           # File matched.
-          relative_path = os.path.relpath(
-            entry.path,
-            root_path,
-          )
+          relative_path = os.path.relpath(entry.path, root_path)
 
           kikxpath = f"{directory.rstrip('/')}/{relative_path}"
 
           try:
-            results.append(
-              get_path_info(
-                Path(entry.path),
-                kikxpath,
-              )
-            )
+            results.append(get_path_info(Path(entry.path), kikxpath))
 
           except OSError:
             continue
 
     except PermissionError:
-      logger.debug(
-        "Permission denied while searching: %s",
-        current,
-      )
+      logger.debug("Permission denied while searching: %s", current)
 
     except OSError:
-      logger.debug(
-        "Failed to scan directory: %s",
-        current,
-      )
+      logger.debug("Failed to scan directory: %s", current)
 
   # If unlimited, there is no remaining result limit.
   if max_results == -1:
@@ -794,10 +905,23 @@ def search_files(
     "files": results,
   }
 
+
 # Touch
+
 
 @srv.router.post("/touch")
 def touch(request: Request, path: str):
+  """Implement touch behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    path (str: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   file_path = resolve_path(request, path, False)
 
   try:
@@ -808,38 +932,61 @@ def touch(request: Request, path: str):
   except OSError:
     srv.exception(500, "Failed to touch file")
 
-  return {
-    "path": path,
-    "success": True
-  }
+  return {"path": path, "success": True}
+
 
 # Exists
 
+
 @srv.router.get("/exists")
 def exists(request: Request, path: str):
+  """Implement exists behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    path (str: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   file_path = resolve_path(request, path, True)
 
   return {
     "path": path,
     "exists": file_path.exists(),
-    "file": file_path.is_file()
-    if file_path.exists()
-    else False,
-    "directory": file_path.is_dir()
-    if file_path.exists()
-    else False
+    "file": file_path.is_file() if file_path.exists() else False,
+    "directory": file_path.is_dir() if file_path.exists() else False,
   }
+
 
 # Read
 
+
 @srv.router.get("/read")
 def read_file(request: Request, filename: str) -> StreamingResponse:
+  """Retrieve or resolve read file from the current state or supplied inputs.
+
+  Args:
+    request (Request: supplied by the caller).
+    filename (str: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    StreamingResponse."""
   file_path = resolve_path(request, filename, True)
 
   if not file_path.is_file():
     srv.exception(404, "File not found")
 
   def file_generator():
+    """Implement file generator behavior for this module.
+
+    Side Effects:
+      reads or modifies filesystem data.
+
+      Returns:
+      None."""
     try:
       with open(file_path, "rb") as file:
         while chunk := file.read(1024 * 1024):
@@ -849,19 +996,29 @@ def read_file(request: Request, filename: str) -> StreamingResponse:
 
   return StreamingResponse(file_generator(), media_type="application/octet-stream")
 
+
 # Write
+
 
 @srv.router.post("/write")
 def write_file(request: Request, file: FileWriteRequest) -> dict:
+  """Apply or persist write file changes.
+
+  Args:
+    request (Request: supplied by the caller).
+    file (FileWriteRequest: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    dict."""
   file_path = resolve_path(request, file.filename)
 
   if file_path.is_dir():
     srv.exception(409, "Invalid file path")
 
-  mode_mapping = {
-    "write": "w",
-    "append": "a",
-  }
+  mode_mapping = {"write": "w", "append": "a"}
 
   if file.mode not in mode_mapping:
     srv.exception(400, "Invalid file mode")
@@ -894,10 +1051,23 @@ def write_file(request: Request, file: FileWriteRequest) -> dict:
     "mode": file.mode,
   }
 
+
 # Delete File
+
 
 @srv.router.delete("/delete")
 def delete_file(request: Request, filename: str) -> dict:
+  """Remove, close, or stop delete file and update lifecycle state.
+
+  Args:
+    request (Request: supplied by the caller).
+    filename (str: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    dict."""
   file_path = resolve_path(request, filename)
 
   if not file_path.exists() and not file_path.is_symlink():
@@ -922,14 +1092,26 @@ def delete_file(request: Request, filename: str) -> dict:
 
   return srv.ok("File deleted successfully")
 
+
 # Upload
+
 
 @srv.router.post("/upload")
 async def upload_files(
-  request: Request,
-  dest: str,
-  files: list[UploadFile] = File(...),
+  request: Request, dest: str, files: list[UploadFile] = File(...)
 ):
+  """Implement upload files behavior for this module. This is an async operation and must be awaited.
+
+  Args:
+    request (Request: supplied by the caller).
+    dest (str: supplied by the caller).
+    files (list[UploadFile]: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   uploaded = []
   failed = []
 
@@ -949,9 +1131,7 @@ async def upload_files(
     try:
       ensure_filename(filename)
 
-      file_path = get_unique_path(
-        joinpath(dest_path, filename)
-      )
+      file_path = get_unique_path(joinpath(dest_path, filename))
 
       with open(file_path, "wb") as f:
         while chunk := await file.read(1024 * 1024):
@@ -968,31 +1148,52 @@ async def upload_files(
       await file.close()
 
   return {
-    "message": "Files uploaded successfully" if not failed else "Upload completed with errors",
+    "message": "Files uploaded successfully"
+    if not failed
+    else "Upload completed with errors",
     "count": len(uploaded),
     "filenames": uploaded,
     "failed": failed,
   }
 
+
 # Download
+
 
 @srv.router.get("/download")
 def download_file(request: Request, path: str):
+  """Implement download file behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    path (str: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   fpath = resolve_path(request, path, True)
 
   if not fpath.is_file():
     srv.exception(404, "File not found")
 
-  return FileResponse(
-    fpath,
-    filename=fpath.name,
-    media_type="application/octet-stream",
-  )
+  return FileResponse(fpath, filename=fpath.name, media_type="application/octet-stream")
+
 
 # Create File
 
+
 @srv.router.post("/create_file")
 def create_file(request: Request, file_request: FileCreateRequest) -> dict:
+  """Create or initialize create file and return or expose the resulting state.
+
+  Args:
+    request (Request: supplied by the caller).
+    file_request (FileCreateRequest: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    dict."""
   file_path = resolve_path(request, file_request.filename)
 
   try:
@@ -1014,10 +1215,23 @@ def create_file(request: Request, file_request: FileCreateRequest) -> dict:
 
   return srv.ok("File created successfully")
 
+
 # Create Directory
+
 
 @srv.router.post("/create_directory")
 def create_directory(request: Request, dir_request: DirectoryCreateRequest) -> dict:
+  """Create or initialize create directory and return or expose the resulting state.
+
+  Args:
+    request (Request: supplied by the caller).
+    dir_request (DirectoryCreateRequest: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    dict."""
   dir_path = resolve_path(request, dir_request.dirname)
 
   try:
@@ -1034,10 +1248,23 @@ def create_directory(request: Request, dir_request: DirectoryCreateRequest) -> d
 
   return srv.ok("Directory created successfully")
 
+
 # Rename
+
 
 @srv.router.post("/rename")
 def rename_item(request: Request, payload: RenameRequest) -> dict:
+  """Implement rename item behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    payload (RenameRequest: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    dict."""
   src_path = resolve_path(request, payload.source)
 
   if not src_path.exists():
@@ -1055,21 +1282,13 @@ def rename_item(request: Request, payload: RenameRequest) -> dict:
   except PermissionError:
     srv.exception(403, "Permission denied")
   except OSError:
-    logger.exception(
-      "Failed to rename %s to %s",
-      payload.source,
-      payload.new_name,
-    )
+    logger.exception("Failed to rename %s to %s", payload.source, payload.new_name)
     srv.exception(500, "Error renaming")
 
   # Delete only after the rename succeeded.
   safe_delete_thumbnail(src_path)
 
-  logger.info(
-    "Item renamed: %s -> %s",
-    payload.source,
-    payload.new_name,
-  )
+  logger.info("Item renamed: %s -> %s", payload.source, payload.new_name)
 
   return {
     "message": "Rename successful",
@@ -1077,10 +1296,23 @@ def rename_item(request: Request, payload: RenameRequest) -> dict:
     "new_name": payload.new_name,
   }
 
+
 # Delete List
+
 
 @srv.router.post("/delete-list")
 def delete_list_paths(request: Request, payload: DeleteListModel) -> dict:
+  """Remove, close, or stop delete list paths and update lifecycle state.
+
+  Args:
+    request (Request: supplied by the caller).
+    payload (DeleteListModel: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    dict."""
   deleted_list = []
   failed = []
 
@@ -1112,15 +1344,30 @@ def delete_list_paths(request: Request, payload: DeleteListModel) -> dict:
       logger.exception("Failed to delete: %s", path)
 
   return {
-    "message": "Paths deleted successfully" if not failed else "Delete completed with errors",
+    "message": "Paths deleted successfully"
+    if not failed
+    else "Delete completed with errors",
     "deleted": deleted_list,
     "failed": failed,
   }
 
+
 # Delete Directory
+
 
 @srv.router.delete("/delete_directory")
 def delete_directory(request: Request, dirname: str) -> dict:
+  """Remove, close, or stop delete directory and update lifecycle state.
+
+  Args:
+    request (Request: supplied by the caller).
+    dirname (str: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    dict."""
   dir_path = resolve_path(request, dirname)
 
   if not dir_path.exists():
@@ -1141,10 +1388,23 @@ def delete_directory(request: Request, dirname: str) -> dict:
 
   return srv.ok("Directory deleted successfully")
 
+
 # Copy File
+
 
 @srv.router.post("/copy-file")
 def copy_file(request: Request, payload: CopyFileRequest) -> dict:
+  """Implement copy file behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    payload (CopyFileRequest: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    dict."""
   src_path = resolve_path(request, payload.source, True)
 
   if not src_path.is_file():
@@ -1165,18 +1425,10 @@ def copy_file(request: Request, payload: CopyFileRequest) -> dict:
   except PermissionError:
     srv.exception(403, "Permission denied")
   except OSError:
-    logger.exception(
-      "Failed to copy %s to %s",
-      payload.source,
-      payload.dest,
-    )
+    logger.exception("Failed to copy %s to %s", payload.source, payload.dest)
     srv.exception(500, "File copy failed")
 
-  logger.info(
-    "File copied: %s -> %s",
-    payload.source,
-    payload.dest,
-  )
+  logger.info("File copied: %s -> %s", payload.source, payload.dest)
 
   return {
     "message": "File copied successfully",
@@ -1185,10 +1437,23 @@ def copy_file(request: Request, payload: CopyFileRequest) -> dict:
     "filename": dest_path.name,
   }
 
+
 # Copy
+
 
 @srv.router.post("/copy")
 def copy_item(request: Request, payload: CopyMoveRequest) -> dict:
+  """Implement copy item behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    payload (CopyMoveRequest: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    dict."""
   sources = to_list(payload.source)
   dest_dir = resolve_path(request, payload.dest)
 
@@ -1237,11 +1502,7 @@ def copy_item(request: Request, payload: CopyMoveRequest) -> dict:
       failed.append(source)
       logger.exception("Unexpected copy error: %s", source)
 
-  logger.info(
-    "Copy completed | copied=%d | failed=%d",
-    len(copied),
-    len(failed),
-  )
+  logger.info("Copy completed | copied=%d | failed=%d", len(copied), len(failed))
 
   return {
     "message": "Copy successful" if not failed else "Copy completed with errors",
@@ -1251,10 +1512,23 @@ def copy_item(request: Request, payload: CopyMoveRequest) -> dict:
     "failed": failed,
   }
 
+
 # Move
+
 
 @srv.router.post("/move")
 def move_item(request: Request, payload: CopyMoveRequest) -> dict:
+  """Implement move item behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    payload (CopyMoveRequest: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    dict."""
   sources = to_list(payload.source)
   dest_dir = resolve_path(request, payload.dest)
 
@@ -1300,11 +1574,7 @@ def move_item(request: Request, payload: CopyMoveRequest) -> dict:
       failed.append(source)
       logger.exception("Unexpected move error: %s", source)
 
-  logger.info(
-    "Move completed | moved=%d | failed=%d",
-    len(moved),
-    len(failed),
-  )
+  logger.info("Move completed | moved=%d | failed=%d", len(moved), len(failed))
 
   return {
     "message": "Move successful" if not failed else "Move completed with errors",
@@ -1314,10 +1584,20 @@ def move_item(request: Request, payload: CopyMoveRequest) -> dict:
     "failed": failed,
   }
 
+
 # Stat
+
 
 @srv.router.get("/stat")
 def stat_file(request: Request, path: str):
+  """Implement stat file behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    path (str: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   file_path = resolve_path(request, path, True)
 
   if not file_path.exists():
@@ -1331,9 +1611,7 @@ def stat_file(request: Request, path: str):
   return {
     "path": path,
     "name": file_path.name,
-    "type": "directory"
-    if file_path.is_dir()
-    else "file",
+    "type": "directory" if file_path.is_dir() else "file",
     "size": stat.st_size,
     "mode": stat.st_mode,
     "permissions": oct(stat.st_mode & 0o777),
@@ -1341,13 +1619,23 @@ def stat_file(request: Request, path: str):
     "gid": stat.st_gid,
     "created": _file_timestamp(stat.st_ctime),
     "modified": _file_timestamp(stat.st_mtime),
-    "accessed": _file_timestamp(stat.st_atime)
+    "accessed": _file_timestamp(stat.st_atime),
   }
+
 
 # Disk Usage
 
+
 @srv.router.get("/disk-usage")
 def disk_usage(request: Request, path: str):
+  """Implement disk usage behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    path (str: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   file_path = resolve_path(request, path, True)
 
   if not file_path.exists():
@@ -1364,18 +1652,23 @@ def disk_usage(request: Request, path: str):
     "used": usage.used,
     "free": usage.free,
     "available": usage.free,
-    "percent": round(
-      (usage.used / usage.total) * 100,
-      2
-    )
-    if usage.total
-    else 0
+    "percent": round((usage.used / usage.total) * 100, 2) if usage.total else 0,
   }
+
 
 # Info
 
+
 @srv.router.get("/info")
 def path_info(request: Request, path: str):
+  """Implement path info behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    path (str: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   file_path = resolve_path(request, path, True)
 
   if not file_path.exists():
@@ -1389,14 +1682,20 @@ def path_info(request: Request, path: str):
     logger.exception("Failed to get path info: %s", path)
     srv.exception(500, "Failed to get path information")
 
+
 # Tree
 @srv.router.get("/tree")
-def tree(
-  request: Request,
-  directory: str,
-  depth: int = 2,
-  hidden: bool = True
-):
+def tree(request: Request, directory: str, depth: int = 2, hidden: bool = True):
+  """Implement tree behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    directory (str: supplied by the caller).
+    depth (int: supplied by the caller).
+    hidden (bool: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   dir_path = resolve_path(request, directory, True)
 
   if not dir_path.is_dir():
@@ -1406,6 +1705,14 @@ def tree(
     srv.exception(400, "Invalid depth")
 
   def build_tree(path, current_depth) -> list[Any]:
+    """Implement build tree behavior for this module.
+
+    Args:
+      path (type not declared: supplied by the caller).
+      current_depth (type not declared: supplied by the caller).
+
+    Returns:
+      list[Any]."""
     result = []
 
     if current_depth > depth:
@@ -1419,7 +1726,7 @@ def tree(
     entries.sort(key=lambda item: item.name.lower())
 
     for entry in entries:
-      if (not hidden and entry.name.startswith(".")):
+      if not hidden and entry.name.startswith("."):
         continue
 
       try:
@@ -1427,22 +1734,12 @@ def tree(
 
         info: dict[str, Any] = {
           "name": entry.name,
-          "path": str(
-            Path(directory)
-            / Path(entry.path).relative_to(
-              dir_path
-            )
-          ),
-          "type": "directory"
-          if is_dir
-          else "file"
+          "path": str(Path(directory) / Path(entry.path).relative_to(dir_path)),
+          "type": "directory" if is_dir else "file",
         }
 
         if is_dir:
-          info["children"] = build_tree(
-            entry.path,
-            current_depth + 1
-          )
+          info["children"] = build_tree(entry.path, current_depth + 1)
 
         result.append(info)
 
@@ -1451,19 +1748,22 @@ def tree(
 
     return result
 
-  return {
-    "directory": directory,
-    "depth": depth,
-    "files": build_tree(
-      str(dir_path),
-      0
-    )
-  }
+  return {"directory": directory, "depth": depth, "files": build_tree(str(dir_path), 0)}
+
 
 # Mime Type
 
+
 @srv.router.get("/mime")
 def mime_type(request: Request, path: str):
+  """Implement mime type behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    path (str: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   file_path = resolve_path(request, path, True)
 
   if not file_path.exists():
@@ -1478,18 +1778,30 @@ def mime_type(request: Request, path: str):
     "path": path,
     "mime": mime or "application/octet-stream",
     "encoding": encoding,
-    "extension": file_path.suffix.lower()
+    "extension": file_path.suffix.lower(),
   }
+
 
 # Hash
 
+
 @srv.router.get("/hash")
 def hash_file(
-  request: Request,
-  path: str,
-  algorithm: str = "sha256",
-  chunk_size: int = 1024 * 1024
+  request: Request, path: str, algorithm: str = "sha256", chunk_size: int = 1024 * 1024
 ):
+  """Implement hash file behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    path (str: supplied by the caller).
+    algorithm (str: supplied by the caller).
+    chunk_size (int: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   file_path = resolve_path(request, path, True)
 
   if not file_path.exists():
@@ -1518,22 +1830,43 @@ def hash_file(
   except OSError:
     srv.exception(500, "Failed to read file")
 
-  return {
-    "path": path,
-    "algorithm": algorithm,
-    "hash": hasher.hexdigest()
-  }
+  return {"path": path, "algorithm": algorithm, "hash": hasher.hexdigest()}
+
 
 # Checksum
 
+
 @srv.router.get("/checksum")
 def checksum(request: Request, path: str, algorithm: str = "sha256"):
+  """Implement checksum behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    path (str: supplied by the caller).
+    algorithm (str: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   return hash_file(request, path, algorithm)
+
 
 # Chmod
 
+
 @srv.router.post("/chmod")
 def chmod_file(request: Request, path: str, mode: str):
+  """Implement chmod file behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    path (str: supplied by the caller).
+    mode (str: supplied by the caller).
+
+  Side Effects:
+    touches authentication, credential, or privilege-sensitive state.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   file_path = resolve_path(request, path, False)
 
   if not file_path.exists():
@@ -1556,16 +1889,28 @@ def chmod_file(request: Request, path: str, mode: str):
   except OSError:
     srv.exception(500, "Failed to change permissions")
 
-  return {
-    "path": path,
-    "mode": oct(permissions),
-    "success": True
-  }
+  return {"path": path, "mode": oct(permissions), "success": True}
+
 
 # Batch
 
+
 @srv.router.post("/batch")
 def batch_operations(request: Request, operations: list[dict] = Body(...)):
+  """Implement batch operations behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    operations (list[dict]: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present.
+
+  Raises:
+    ValueError: When the implementation explicitly raises this error."""
   results = []
 
   for operation in operations:
@@ -1588,45 +1933,43 @@ def batch_operations(request: Request, operations: list[dict] = Body(...)):
 
         safe_delete_thumbnail(file_path)
 
-        results.append({
-          "action": action,
-          "path": path,
-          "success": True
-        })
+        results.append({"action": action, "path": path, "success": True})
 
       elif action == "rename":
         source = operation.get("source")
         new_name = operation.get("new_name")
-      
+
         if not source:
           raise ValueError("Missing source")
-      
+
         if not new_name:
           raise ValueError("Missing new_name")
-      
+
         source_path = resolve_path(request, source, False)
-      
+
         if not source_path.exists():
           raise ValueError("Source not found")
-      
+
         new_name = os.path.basename(str(new_name))
-      
+
         if not new_name or new_name in {".", ".."}:
           raise ValueError("Invalid new_name")
-      
-        target = (source_path.parent / new_name)
-      
+
+        target = source_path.parent / new_name
+
         source_path.rename(target)
-        
+
         safe_delete_thumbnail(source_path)
-      
-        results.append({
-          "action": action,
-          "source": source,
-          "new_name": new_name,
-          "path": str(target),
-          "success": True
-        })
+
+        results.append(
+          {
+            "action": action,
+            "source": source,
+            "new_name": new_name,
+            "path": str(target),
+            "success": True,
+          }
+        )
 
       elif action == "copy":
         source = operation.get("source")
@@ -1646,22 +1989,15 @@ def batch_operations(request: Request, operations: list[dict] = Body(...)):
           raise ValueError("Source not found")
 
         if source_path.is_dir():
-          shutil.copytree(
-            source_path,
-            dest_path,
-            dirs_exist_ok=True
-          )
+          shutil.copytree(source_path, dest_path, dirs_exist_ok=True)
         else:
           dest_path.parent.mkdir(parents=True, exist_ok=True)
 
           shutil.copy2(source_path, dest_path)
 
-        results.append({
-          "action": action,
-          "source": source,
-          "dest": dest,
-          "success": True
-        })
+        results.append(
+          {"action": action, "source": source, "dest": dest, "success": True}
+        )
 
       elif action == "move":
         source = operation.get("source")
@@ -1683,15 +2019,12 @@ def batch_operations(request: Request, operations: list[dict] = Body(...)):
         dest_path.parent.mkdir(parents=True, exist_ok=True)
 
         shutil.move(str(source_path), str(dest_path))
-        
+
         safe_delete_thumbnail(source_path)
 
-        results.append({
-          "action": action,
-          "source": source,
-          "dest": dest,
-          "success": True
-        })
+        results.append(
+          {"action": action, "source": source, "dest": dest, "success": True}
+        )
 
       elif action == "touch":
         path = operation.get("path")
@@ -1705,31 +2038,33 @@ def batch_operations(request: Request, operations: list[dict] = Body(...)):
 
         file_path.touch(exist_ok=True)
 
-        results.append({
-          "action": action,
-          "path": path,
-          "success": True
-        })
+        results.append({"action": action, "path": path, "success": True})
 
       else:
         raise ValueError(f"Unknown action: {action}")
 
     except Exception as error:
-      results.append({
-        "action": action,
-        "success": False,
-        "error": str(error)
-      })
+      results.append({"action": action, "success": False, "error": str(error)})
 
-  return {
-    "count": len(results),
-    "results": results
-  }
+  return {"count": len(results), "results": results}
+
 
 # Trash
 
+
 @srv.router.post("/trash")
 def trash(request: Request, path: str):
+  """Implement trash behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    path (str: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   file_path = resolve_path(request, path, False)
 
   if not file_path.exists():
@@ -1738,70 +2073,68 @@ def trash(request: Request, path: str):
   if file_path.name == ".kikx-trash":
     srv.exception(400, "Invalid trash path")
 
-  trash_dir = (file_path.parent / ".kikx-trash")
+  trash_dir = file_path.parent / ".kikx-trash"
 
   trash_dir.mkdir(parents=True, exist_ok=True)
 
   trash_id = uuid.uuid4().hex
 
-  target = (trash_dir / trash_id / file_path.name)
+  target = trash_dir / trash_id / file_path.name
 
   target.parent.mkdir(parents=True, exist_ok=True)
 
   metadata = {
     "id": trash_id,
     "name": file_path.name,
-    "original_path": str(
-      file_path
-    ),
-    "trashed_at": datetime.now(
-      timezone.utc
-    ).isoformat()
+    "original_path": str(file_path),
+    "trashed_at": datetime.now(timezone.utc).isoformat(),
   }
 
   try:
     shutil.move(str(file_path), str(target))
 
-    with open(
-      target.parent / "metadata.json",
-      "w",
-      encoding="utf-8"
-    ) as file:
+    with open(target.parent / "metadata.json", "w", encoding="utf-8") as file:
       json.dump(metadata, file, indent=2)
-    
+
     safe_delete_thumbnail(file_path)
 
   except OSError:
     srv.exception(500, "Failed to move file to trash")
 
-  return {
-    "success": True,
-    "id": trash_id,
-    "name": file_path.name
-  }
+  return {"success": True, "id": trash_id, "name": file_path.name}
+
 
 # Restore
 
+
 @srv.router.post("/restore")
 def restore(request: Request, trash_directory: str, trash_id: str):
+  """Implement restore behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    trash_directory (str: supplied by the caller).
+    trash_id (str: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   trash_path = resolve_path(request, trash_directory, True)
 
   if not trash_path.is_dir():
     srv.exception(404, "Trash directory not found")
 
-  item_dir = (trash_path / trash_id)
+  item_dir = trash_path / trash_id
 
-  metadata_path = (item_dir / "metadata.json")
+  metadata_path = item_dir / "metadata.json"
 
   if not metadata_path.is_file():
     srv.exception(404, "Trash item not found")
 
   try:
-    with open(
-      metadata_path,
-      "r",
-      encoding="utf-8"
-    ) as file:
+    with open(metadata_path, "r", encoding="utf-8") as file:
       metadata = json.load(file)
 
     original_path = Path(metadata["original_path"])
@@ -1832,21 +2165,27 @@ def restore(request: Request, trash_directory: str, trash_id: str):
   except OSError:
     srv.exception(500, "Failed to restore item")
 
-  return {
-    "success": True,
-    "path": str(original_path),
-    "id": trash_id
-  }
+  return {"success": True, "path": str(original_path), "id": trash_id}
+
 
 # Compress
 
+
 @srv.router.post("/compress")
-def compress(
-  request: Request,
-  source: str,
-  destination: str,
-  format: str = "zip"
-):
+def compress(request: Request, source: str, destination: str, format: str = "zip"):
+  """Implement compress behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    source (str: supplied by the caller).
+    destination (str: supplied by the caller).
+    format (str: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   source_path = resolve_path(request, source, True)
 
   destination_path = resolve_path(request, destination, False)
@@ -1858,38 +2197,21 @@ def compress(
 
   try:
     if format == "zip":
-      with zipfile.ZipFile(
-        destination_path,
-        "w",
-        zipfile.ZIP_DEFLATED
-      ) as archive:
-
+      with zipfile.ZipFile(destination_path, "w", zipfile.ZIP_DEFLATED) as archive:
         if source_path.is_file():
-          archive.write(
-            source_path,
-            source_path.name
-          )
+          archive.write(source_path, source_path.name)
 
         else:
           for root, dirs, files in os.walk(source_path):
             root_path = Path(root)
 
             for filename in files:
-              file_path = (root_path / filename)
+              file_path = root_path / filename
 
-              archive.write(
-                file_path,
-                file_path.relative_to(
-                  source_path.parent
-                )
-              )
+              archive.write(file_path, file_path.relative_to(source_path.parent))
 
     elif format in {"tar", "tar.gz", "tgz"}:
-      mode = (
-        "w:gz"
-        if format in {"tar.gz", "tgz"}
-        else "w"
-      )
+      mode = "w:gz" if format in {"tar.gz", "tgz"} else "w"
 
       with tarfile.open(destination_path, mode) as archive:
         archive.add(source_path, arcname=source_path.name)
@@ -1904,17 +2226,27 @@ def compress(
     "success": True,
     "source": source,
     "destination": destination,
-    "format": format
+    "format": format,
   }
+
 
 # Extract
 
+
 @srv.router.post("/extract")
-def extract(
-  request: Request,
-  archive: str,
-  destination: str
-):
+def extract(request: Request, archive: str, destination: str):
+  """Implement extract behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    archive (str: supplied by the caller).
+    destination (str: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   archive_path = resolve_path(request, archive, True)
 
   destination_path = resolve_path(request, destination, False)
@@ -1929,18 +2261,13 @@ def extract(
   try:
     # ZIP
     if archive_path.suffix.lower() == ".zip":
-
       with zipfile.ZipFile(archive_path, "r") as archive_file:
-
         members = archive_file.infolist()
 
         for member in members:
           member_name = member.filename
 
-          if not _safe_archive_member(
-            destination_path,
-            member_name
-          ):
+          if not _safe_archive_member(destination_path, member_name):
             srv.exception(400, "Unsafe archive path")
 
         archive_file.extractall(destination_path)
@@ -1953,27 +2280,16 @@ def extract(
       or suffixes.endswith(".tar.gz")
       or suffixes.endswith(".tgz")
     ):
-
-      with tarfile.open(
-        archive_path,
-        "r:*"
-      ) as archive_file:
-
+      with tarfile.open(archive_path, "r:*") as archive_file:
         members = archive_file.getmembers()
 
         for member in members:
           member_name = member.name
 
-          if not _safe_archive_member(
-            destination_path,
-            member_name
-          ):
+          if not _safe_archive_member(destination_path, member_name):
             srv.exception(400, "Unsafe archive path")
 
-        archive_file.extractall(
-          destination_path,
-          filter="data"
-        )
+        archive_file.extractall(destination_path, filter="data")
 
         count = len(members)
 
@@ -1990,34 +2306,52 @@ def extract(
     "success": True,
     "archive": archive,
     "destination": destination,
-    "count": count
+    "count": count,
   }
+
 
 # Watch
 
-def _watch_path(
-  directory,
-  relative_path,
-  dir_path,
-  path_type="virtual"
-):
+
+def _watch_path(directory, relative_path, dir_path, path_type="virtual"):
+  """Implement the private watch path helper used by this module.
+
+  Args:
+    directory (type not declared: supplied by the caller).
+    relative_path (type not declared: supplied by the caller).
+    dir_path (type not declared: supplied by the caller).
+    path_type (type not declared: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   absolute_path = (Path(dir_path) / relative_path).resolve()
 
   if path_type == "absolute":
     return str(absolute_path)
 
-  return (
-    f"{directory.rstrip('/')}/"
-    f"{relative_path.replace(os.sep, '/')}"
-  )
+  return f"{directory.rstrip('/')}/{relative_path.replace(os.sep, '/')}"
+
 
 @srv.router.get("/watch")
 def watch(
-  request: Request,
-  directory: str,
-  interval: float = 1.0,
-  path_type: str = "virtual"
+  request: Request, directory: str, interval: float = 1.0, path_type: str = "virtual"
 ):
+  """Implement watch behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    directory (str: supplied by the caller).
+    interval (float: supplied by the caller).
+    path_type (str: supplied by the caller).
+
+  Side Effects:
+    uses asynchronous tasks, waits, or synchronization.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   dir_path = resolve_path(request, directory, True)
 
   if not dir_path.is_dir():
@@ -2026,6 +2360,13 @@ def watch(
   interval = max(0.2, min(interval, 10))
 
   def event_stream():
+    """Implement event stream behavior for this module.
+
+    Side Effects:
+      uses asynchronous tasks, waits, or synchronization.
+
+    Returns:
+      None."""
     previous = _directory_snapshot(dir_path)
 
     while True:
@@ -2035,54 +2376,35 @@ def watch(
         current = _directory_snapshot(dir_path)
 
         added = [
-          _watch_path(
-            directory,
-            path,
-            dir_path,
-            path_type
-          )
+          _watch_path(directory, path, dir_path, path_type)
           for path in current
           if path not in previous
         ]
 
         removed = [
-          _watch_path(
-            directory,
-            path,
-            dir_path,
-            path_type
-          )
+          _watch_path(directory, path, dir_path, path_type)
           for path in previous
           if path not in current
         ]
 
         changed = [
-          _watch_path(
-            directory,
-            path,
-            dir_path,
-            path_type
-          )
+          _watch_path(directory, path, dir_path, path_type)
           for path in current
-          if (
-            path in previous
-            and current[path] != previous[path]
-          )
+          if (path in previous and current[path] != previous[path])
         ]
 
         if added or removed or changed:
-          data = json.dumps({
-            "directory": directory,
-            "path_type": path_type,
-            "added": added,
-            "removed": removed,
-            "changed": changed
-          })
-
-          yield (
-            f"event: change\n"
-            f"data: {data}\n\n"
+          data = json.dumps(
+            {
+              "directory": directory,
+              "path_type": path_type,
+              "added": added,
+              "removed": removed,
+              "changed": changed,
+            }
           )
+
+          yield (f"event: change\ndata: {data}\n\n")
 
         else:
           yield ": heartbeat\n\n"
@@ -2090,15 +2412,9 @@ def watch(
         previous = current
 
       except Exception as error:
-        logger.debug(
-          "Watch error: %s",
-          error
-        )
+        logger.debug("Watch error: %s", error)
 
-        yield (
-          "event: error\n"
-          "data: {\"error\":true}\n\n"
-        )
+        yield ('event: error\ndata: {"error":true}\n\n')
 
   return StreamingResponse(
     event_stream(),
@@ -2106,30 +2422,43 @@ def watch(
     headers={
       "Cache-Control": "no-cache",
       "Connection": "keep-alive",
-      "X-Accel-Buffering": "no"
-    }
+      "X-Accel-Buffering": "no",
+    },
   )
+
 
 # Convert Path
 
+
 @srv.router.get("/convert-path")
-def convert_path_route(
-  request: Request,
-  path: str,
-  type: str = "virtual"
-):
+def convert_path_route(request: Request, path: str, type: str = "virtual"):
+  """Transform or normalize convert path route data.
+
+  Args:
+    request (Request: supplied by the caller).
+    path (str: supplied by the caller).
+    type (str: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   converted = convert_path(request, path, type)
 
-  return {
-    "path": path,
-    "type": type,
-    "converted": converted
-  }
+  return {"path": path, "type": type, "converted": converted}
+
 
 # Expose
 
+
 @srv.router.post("/expose")
 def expose_path(request: Request, payload: ExposeRouteModel):
+  """Implement expose path behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    payload (ExposeRouteModel: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   path = resolve_path(request, payload.path, True)
 
   if not path.exists():
@@ -2151,11 +2480,20 @@ def expose_path(request: Request, payload: ExposeRouteModel):
     "uid": uid,
     "path": path,
     "kikxpath": payload.path,
-    "expires": payload.expires
+    "expires": payload.expires,
   }
+
 
 @srv.router.post("/expose-batch")
 def batch_expose(request: Request, payload: BatchExposeRouteModel):
+  """Implement batch expose behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    payload (BatchExposeRouteModel: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   client, app = srv.get_client_or_app(request)
 
   owner_id = app.id if app else client.id
@@ -2177,12 +2515,7 @@ def batch_expose(request: Request, payload: BatchExposeRouteModel):
     if not path.exists():
       srv.exception(404, f"Path not found: {item_path}")
 
-    items.append({
-      "path": path,
-      "item_path": item_path,
-      "path_string": item_path,
-      "expires": expires,
-    })
+    items.append({"path": path, "item_path": item_path, "expires": expires})
 
   # Only expose after every path has been validated
   exposed = []
@@ -2190,32 +2523,32 @@ def batch_expose(request: Request, payload: BatchExposeRouteModel):
   for item in items:
     expires = item["expires"]
     kikxpath = item["item_path"]
-    
-    uid = expose.add(
-      kikxpath,
-      item["path"],
-      owner_id,
-      owner_type,
-      expires=expires,
+    path_str = str(item["path"])
+
+    uid = expose.add(kikxpath, item["path"], owner_id, owner_type, expires=expires)
+
+    exposed.append(
+      {"uid": uid, "path": path_str, "kikxpath": kikxpath, "expires": expires}
     )
 
-    exposed.append({
-      "uid": uid,
-      "path": item["path_string"],
-      "kikxpath": kikxpath,
-      "expires": expires
-    })
+    logger.info("Path exposed: %s", path_str)
 
-    logger.info("Path exposed: %s", item["path_string"])
+  return {"items": exposed}
 
-  return {
-    "items": exposed,
-  }
 
 # Delete Expose
 
+
 @srv.router.delete("/expose")
 def del_expose_path(request: Request, uid: str):
+  """Implement del expose path behavior for this module.
+
+  Args:
+    request (Request: supplied by the caller).
+    uid (str: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   client, app = srv.get_client_or_app(request)
 
   if app:
@@ -2227,8 +2560,16 @@ def del_expose_path(request: Request, uid: str):
 
   return srv.ok("Successfully removed")
 
+
 @srv.router.get("/clear-expose")
 def clear_expose(request: Request):
+  """Remove, close, or stop clear expose and update lifecycle state.
+
+  Args:
+    request (Request: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   client, app = srv.get_client_or_app(request)
 
   if app:
@@ -2240,10 +2581,20 @@ def clear_expose(request: Request):
 
   return srv.ok(f"Successfully removed {length} paths")
 
+
 # Serve Exposed File
+
 
 @srv.router.get("/serve/{uid}/{path:path}")
 def serve(uid: str, path: str | None = None):
+  """Implement serve behavior for this module.
+
+  Args:
+    uid (str: supplied by the caller).
+    path (str | None: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   expose.check_uid(uid)
 
   _, fpath = expose.get_path(uid, path)
@@ -2251,14 +2602,19 @@ def serve(uid: str, path: str | None = None):
   if fpath is None or not fpath.is_file():
     srv.exception(404, "File not found")
 
-  return FileResponse(
-    fpath,
-    filename=fpath.name,
-    content_disposition_type="attachment",
-  )
+  return FileResponse(fpath, filename=fpath.name, content_disposition_type="attachment")
+
 
 @srv.router.get("/serve-info/{uid}/{path:path}")
 def serve_info(uid: str, path: str | None = None):
+  """Implement serve info behavior for this module.
+
+  Args:
+    uid (str: supplied by the caller).
+    path (str | None: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   expose.check_uid(uid)
 
   kikxpath, fpath = expose.get_path(uid, path)

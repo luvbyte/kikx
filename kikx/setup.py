@@ -15,7 +15,12 @@ scr = Console()
 
 # ---------------------- Config
 
+
 def ask_option():
+  """Implement ask option behavior for this module.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   scr.warning("Storage path already exists...")
 
   while True:
@@ -28,17 +33,17 @@ def ask_option():
 
 
 def ask_storage_path():
+  """Implement ask storage path behavior for this module.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   volumes_path = Path(VOLUMES_PATH).expanduser().resolve()
 
   while True:
     fs_name = scr.ask("Enter storage name", "kikxfs").strip()
 
     storage_name = Path(fs_name)
-    if (
-      not fs_name
-      or storage_name.is_absolute()
-      or ".." in storage_name.parts
-    ):
+    if not fs_name or storage_name.is_absolute() or ".." in storage_name.parts:
       scr.error("Enter a storage name inside the volumes directory.")
       continue
 
@@ -53,6 +58,16 @@ def ask_storage_path():
 
 
 def remove_existing_path(fs_path):
+  """Remove, close, or stop remove existing path and update lifecycle state.
+
+  Args:
+    fs_path (type not declared: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    None."""
   if fs_path.is_dir() and not fs_path.is_symlink():
     shutil.rmtree(fs_path)
   else:
@@ -61,7 +76,12 @@ def remove_existing_path(fs_path):
 
 # ---------------------- Main
 
+
 def main():
+  """Implement main behavior for this module.
+
+  Returns:
+    None."""
   scr.print_banner()
   scr.title(f"KIKX SETUP v{__version__}")
 
@@ -90,11 +110,9 @@ def main():
 
   access_key = scr.ask("Set access key", "kikx").strip()
   username = scr.ask("Set username", "kikx").strip()
-  setup.setup_config({
-    **KIKX_CONFIG,
-    "auth": { "access": access_key },
-    "user": { "name": username }
-  })
+  setup.setup_config(
+    {**KIKX_CONFIG, "auth": {"access": access_key}, "user": {"name": username}}
+  )
 
   scr.title("SETUP COMPLETE")
 

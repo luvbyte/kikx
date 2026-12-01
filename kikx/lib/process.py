@@ -5,6 +5,8 @@ from subprocess import Popen, PIPE
 
 
 class Process:
+  """Represent Process state and behavior. Instance state includes _process."""
+
   def __init__(self, proc: Popen) -> None:
     """
     Wraps a subprocess.Popen instance and waits for it to complete.
@@ -31,6 +33,8 @@ class Process:
 
 
 class ProcessBuilder:
+  """Represent ProcessBuilder state and behavior. Instance state includes cmd, cwd, shell, stderr, stdin, stdout."""
+
   def __init__(self, cmd: str) -> None:
     """
     A builder for configuring and running shell processes.
@@ -60,6 +64,13 @@ class ProcessBuilder:
     return self._run()
 
   def _run(self) -> Process:
+    """Implement the private run helper used by ProcessBuilder.
+
+    Side Effects:
+      reads or modifies filesystem data; creates or controls a process.
+
+    Returns:
+      Process."""
     proc = Popen(
       self.cmd,
       cwd=self.cwd,

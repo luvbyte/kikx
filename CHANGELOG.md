@@ -1,8 +1,16 @@
 # Changelog
 
-## [0.4.6]
+## [0.4.8]
+
+### Fixed
+
+- Bug, docs, improvements, clean
+- Fs batch expose path abs value
+
+## [0.4.7]
 
 ### Added
+
 - Added re-install apps from kpm
 - Fixed kpm bugs
 

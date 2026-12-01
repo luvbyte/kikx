@@ -11,29 +11,21 @@ StorageType = Literal["none", "read", "write", "read-write"]
 
 
 class FSConfigModel(StrictBaseModel):
-  root: StorageType = Field(
-    default="none",
-    description="Root storage permission",
-  )
+  """Represent FSConfigModel state and behavior. Base classes: StrictBaseModel."""
 
-  os: StorageType = Field(
-    default="none",
-    description="OS home storage permission",
-  )
+  root: StorageType = Field(default="none", description="Root storage permission")
 
-  osr: StorageType = Field(
-    default="none",
-    description="OS root storage permission",
-  )
+  os: StorageType = Field(default="none", description="OS home storage permission")
 
-  home: StorageType = Field(
-    default="none",
-    description="Home storage permission",
-  )
+  osr: StorageType = Field(default="none", description="OS root storage permission")
+
+  home: StorageType = Field(default="none", description="Home storage permission")
 
 
 # ---------------------- Tasker
 class TaskerConfigModel(StrictBaseModel):
+  """Represent TaskerConfigModel state and behavior. Base classes: StrictBaseModel."""
+
   shell: bool = False
 
   # KIKX_ environment variables
@@ -47,13 +39,14 @@ class TaskerConfigModel(StrictBaseModel):
 
   # Main program used to run tasks
   main: str = Field(
-    "{python} -u {app}/tasks/{name}.py {args}",
-    description="Prefix for all tasks",
+    "{python} -u {app}/tasks/{name}.py {args}", description="Prefix for all tasks"
   )
 
 
 # ---------------------- Micro
 class MicroConfigModel(StrictBaseModel):
+  """Represent MicroConfigModel state and behavior. Base classes: StrictBaseModel."""
+
   main: str = "main.py"
 
   # Capture stdout and save
@@ -62,8 +55,11 @@ class MicroConfigModel(StrictBaseModel):
   # Make persistent
   persistent: bool = False
 
+
 # ---------------------- Service Config
 class ServiceConfigModel(StrictBaseModel):
+  """Represent ServiceConfigModel state and behavior. Base classes: StrictBaseModel."""
+
   tasker: TaskerConfigModel | None = None
   fs: FSConfigModel | None = None
   micro: dict[str, MicroConfigModel] | None = None

@@ -15,11 +15,7 @@ from lib.utils import file_response, generate_uuid, joinpath
 from lib.service import KikxService
 
 from core.kpm import AppInstaller, AppUninstaller
-from core.setup.pkg import (
-  extract_package,
-  fetch_release_package,
-  parse_github_repo,
-)
+from core.setup.pkg import extract_package, fetch_release_package, parse_github_repo
 from core.utils import load_app_manifest
 
 
@@ -28,11 +24,21 @@ logger = logging.getLogger(__name__)
 
 # ---------------------- Models
 class AppInstallRoute(BaseModel):
+  """Represent AppInstallRoute state and behavior. Base classes: BaseModel."""
+
   uri: str | None = None
 
 
 # ---------------------- Utils
 def get_or_extract(raw_temp: Path, temp_dir: Path) -> Path:
+  """Retrieve or resolve get or extract from the current state or supplied inputs.
+
+  Args:
+    raw_temp (Path: supplied by the caller).
+    temp_dir (Path: supplied by the caller).
+
+  Returns:
+    Path."""
   dirs = [path for path in temp_dir.iterdir() if path.is_dir()]
 
   if len(dirs) == 1:
@@ -42,39 +48,58 @@ def get_or_extract(raw_temp: Path, temp_dir: Path) -> Path:
 
 
 def clean_temp_id(temp_id: str) -> None:
-  temp_dir = joinpath(
-    tempfile.gettempdir(),
-    f"kikxapp_{temp_id}",
-  )
+  """Implement clean temp id behavior for this module.
+
+  Args:
+    temp_id (str: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    None."""
+  temp_dir = joinpath(tempfile.gettempdir(), f"kikxapp_{temp_id}")
 
   shutil.rmtree(temp_dir, ignore_errors=True)
 
 
 # ---------------------- Service Router
 class ServiceRouter(APIRouter):
+  """Represent ServiceRouter state and behavior. Base classes: APIRouter. Instance state includes _srv, _temp_maps."""
+
   def __init__(self) -> None:
+    """Initialize the instance and configure its runtime state.
+
+    Returns:
+      None; initializes instance state."""
     super().__init__()
     self._srv: KikxService | None = None
     self._temp_maps: dict = {}
 
   def _prepare_map(
-    self,
-    temp_id: str,
-    _id: str,
-    _type: str,
-    source: str | dict[str, Any],
+    self, temp_id: str, _id: str, _type: str, source: str | dict[str, Any]
   ):
-    self._temp_maps[temp_id] = {
-      "id": _id,
-      "type": _type,
-      "source": source,
-    }
+    """Implement the private prepare map helper used by ServiceRouter.
 
-  async def clean_temp(
-    self,
-    _id: str,
-    _type: str,
-  ):
+    Args:
+      temp_id (str: supplied by the caller).
+      _id (str: supplied by the caller).
+      _type (str: supplied by the caller).
+      source (str | dict[str, Any]: supplied by the caller).
+
+    Returns:
+      None."""
+    self._temp_maps[temp_id] = {"id": _id, "type": _type, "source": source}
+
+  async def clean_temp(self, _id: str, _type: str):
+    """Implement clean temp behavior for ServiceRouter. This is an async operation and must be awaited.
+
+    Args:
+      _id (str: supplied by the caller).
+      _type (str: supplied by the caller).
+
+    Returns:
+      None."""
     temp_ids = [
       uid
       for uid, value in self._temp_maps.items()
@@ -88,19 +113,54 @@ class ServiceRouter(APIRouter):
         self._temp_maps.pop(uid, None)
 
   async def on_close_app(self, app_id: str):
+    """Implement on close app behavior for ServiceRouter. This is an async operation and must be awaited.
+
+    Args:
+      app_id (str: supplied by the caller).
+
+    Returns:
+      None."""
     await self.clean_temp(app_id, "app")
 
   async def on_close_client(self, client_id: str):
+    """Implement on close client behavior for ServiceRouter. This is an async operation and must be awaited.
+
+    Args:
+      client_id (str: supplied by the caller).
+
+    Returns:
+      None."""
     await self.clean_temp(client_id, "client")
 
   def _on_router_init(self, core):
+    """Implement the private on router init helper used by ServiceRouter.
+
+    Args:
+      core (type not declared: supplied by the caller).
+
+    Returns:
+      None."""
     core.events.add_event("app:close", self.on_close_app)
     core.events.add_event("client:close", self.on_close_client)
 
   def on_router_init(self, srv):
+    """Implement on router init behavior for ServiceRouter.
+
+    Args:
+      srv (type not declared: supplied by the caller).
+
+    Returns:
+      None."""
     srv.add_event("startup", self._on_router_init)
 
   def get_srv(self) -> KikxService:
+    """Retrieve or resolve get srv from the current state or supplied inputs.
+
+    Returns:
+      KikxService.
+
+    Raises:
+      Exception: When the implementation explicitly raises this error."""
     if self._srv is None:
       raise Exception("KikxService not intialized")
     return self._srv
@@ -111,6 +171,13 @@ router = ServiceRouter()
 
 # ---------------------- Permission
 def check_permission(request: Request):
+  """Return whether the check permission condition is satisfied.
+
+  Args:
+    request (Request: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   srv = router.get_srv()
   core = srv.get_core()
 
@@ -130,33 +197,50 @@ def check_permission(request: Request):
 # ---------------------- Installed Apps
 @router.get("/installed-apps")
 def get_installed_apps(core=Depends(check_permission)):
+  """Retrieve or resolve get installed apps from the current state or supplied inputs.
+
+  Args:
+    core (type not declared: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   return core.get_installed_apps(raw=True)
 
 
 @router.get("/app-info")
 def get_app_info(name: str, core=Depends(check_permission)):
+  """Retrieve or resolve get app info from the current state or supplied inputs.
+
+  Args:
+    name (str: supplied by the caller).
+    core (type not declared: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   srv = router.get_srv()
 
-  meta, manifest = load_app_manifest(
-    srv.get_core(),
-    name,
-    both=True,
-  )
+  meta, manifest = load_app_manifest(srv.get_core(), name, both=True)
 
-  return {
-    "meta": meta,
-    "manifest": manifest,
-  }
+  return {"meta": meta, "manifest": manifest}
 
 
 # ---------------------- Prepare Local Install
 async def _prepare_install(
-  request: Request,
-  raw_temp: Path,
-  core,
-  *,
-  source: str = "local",
+  request: Request, raw_temp: Path, core, *, source: str = "local"
 ):
+  """Implement the private prepare install helper used by this module. This is an async operation and must be awaited.
+
+  Args:
+    request (Request: supplied by the caller).
+    raw_temp (Path: supplied by the caller).
+    core (type not declared: supplied by the caller).
+    source (str: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   srv = router.get_srv()
   client, app = srv.get_client_or_app(request)
 
@@ -174,10 +258,7 @@ async def _prepare_install(
   installer = AppInstaller(core, extracted_path)
 
   router._prepare_map(
-    uid,
-    app.id if app else client.id,
-    "app" if app else "client",
-    source=source,
+    uid, app.id if app else client.id, "app" if app else "client", source=source
   )
 
   return {
@@ -193,10 +274,20 @@ async def _prepare_install(
 
 @router.post("/prepare-local")
 async def prepare_install_local_app(
-  request: Request,
-  file: UploadFile = File(...),
-  core=Depends(check_permission),
+  request: Request, file: UploadFile = File(...), core=Depends(check_permission)
 ):
+  """Implement prepare install local app behavior for this module. This is an async operation and must be awaited.
+
+  Args:
+    request (Request: supplied by the caller).
+    file (UploadFile: supplied by the caller).
+    core (type not declared: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   srv = router.get_srv()
   upload_dir = Path(tempfile.mkdtemp())
 
@@ -211,12 +302,7 @@ async def prepare_install_local_app(
 
     await file.close()
 
-    return await _prepare_install(
-      request,
-      raw_temp,
-      core,
-      source="local",
-    )
+    return await _prepare_install(request, raw_temp, core, source="local")
 
   except HTTPException:
     raise
@@ -229,10 +315,17 @@ async def prepare_install_local_app(
 
 @router.post("/prepare-storage")
 async def prepare_install_storage_app(
-  request: Request,
-  path: str = Query(...),
-  core=Depends(check_permission),
+  request: Request, path: str = Query(...), core=Depends(check_permission)
 ):
+  """Implement prepare install storage app behavior for this module. This is an async operation and must be awaited.
+
+  Args:
+    request (Request: supplied by the caller).
+    path (str: supplied by the caller).
+    core (type not declared: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   srv = router.get_srv()
 
   try:
@@ -244,12 +337,7 @@ async def prepare_install_storage_app(
     if source.suffix.lower() != ".kikx":
       srv.exception(403, "Only .kikx packages are supported")
 
-    return await _prepare_install(
-      request,
-      source,
-      core,
-      source="local",
-    )
+    return await _prepare_install(request, source, core, source="local")
 
   except HTTPException:
     raise
@@ -261,11 +349,21 @@ async def prepare_install_storage_app(
 # ---------------------- Prepare GitHub Install
 @router.post("/prepare-github")
 async def prepare_install_github_app(
-  url: str,
-  request: Request,
-  tag: str | None = None,
-  core=Depends(check_permission),
+  url: str, request: Request, tag: str | None = None, core=Depends(check_permission)
 ):
+  """Implement prepare install github app behavior for this module. This is an async operation and must be awaited.
+
+  Args:
+    url (str: supplied by the caller).
+    request (Request: supplied by the caller).
+    tag (str | None: supplied by the caller).
+    core (type not declared: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   srv = router.get_srv()
   client, app = srv.get_client_or_app(request)
 
@@ -274,12 +372,7 @@ async def prepare_install_github_app(
   try:
     owner, repo = parse_github_repo(url)
 
-    release, raw_temp = await fetch_release_package(
-      download_dir,
-      owner,
-      repo,
-      tag,
-    )
+    release, raw_temp = await fetch_release_package(download_dir, owner, repo, tag)
 
     uid = generate_uuid()
     file_hash = hash_file(raw_temp)
@@ -287,10 +380,7 @@ async def prepare_install_github_app(
     temp_dir = Path(tempfile.gettempdir()) / f"kikxapp_{uid}"
     temp_dir.mkdir(parents=True, exist_ok=True)
 
-    extracted_path = get_or_extract(
-      raw_temp,
-      temp_dir,
-    )
+    extracted_path = get_or_extract(raw_temp, temp_dir)
 
     source = {
       "url": url,
@@ -300,9 +390,7 @@ async def prepare_install_github_app(
       "hash": file_hash,
     }
 
-    (temp_dir / ".source_data.json").write_text(
-      json.dumps(source),
-    )
+    (temp_dir / ".source_data.json").write_text(json.dumps(source))
 
     installer = AppInstaller(core, extracted_path)
 
@@ -314,7 +402,7 @@ async def prepare_install_github_app(
       uid,
       app.id if app else client.id,
       "app" if app else "client",
-      source=source # type: ignore
+      source=source,  # type: ignore
     )
 
     return {
@@ -339,11 +427,18 @@ async def prepare_install_github_app(
 
 # ---------------------- Confirm Install
 @router.post("/confirm-install")
-async def confirm_install_app(
-  request: Request,
-  temp_id: str,
-  core=Depends(check_permission),
-):
+async def confirm_install_app(temp_id: str, core=Depends(check_permission)):
+  """Implement confirm install app behavior for this module. This is an async operation and must be awaited.
+
+  Args:
+    temp_id (str: supplied by the caller).
+    core (type not declared: supplied by the caller).
+
+  Side Effects:
+    reads or modifies filesystem data; uses asynchronous tasks, waits, or synchronization.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   srv = router.get_srv()
 
   try:
@@ -352,11 +447,7 @@ async def confirm_install_app(
     if not temp_dir.exists():
       srv.exception(404, "Install session not found")
 
-    extracted_dirs = [
-      path
-      for path in temp_dir.iterdir()
-      if path.is_dir()
-    ]
+    extracted_dirs = [path for path in temp_dir.iterdir() if path.is_dir()]
 
     if len(extracted_dirs) != 1:
       srv.exception(403, "Corrupted session")
@@ -368,27 +459,18 @@ async def confirm_install_app(
     else:
       source = "local"
 
-    installer = AppInstaller(
-      core,
-      extracted_dirs[0],
-    )
+    installer = AppInstaller(core, extracted_dirs[0])
 
     result = installer.install(source)
 
     # Notify all connected clients after installation.
     asyncio.create_task(
-      core.broadcast_to_clients(
-        "app:installed",
-        installer.get_manifest(),
-      )
+      core.broadcast_to_clients("app:installed", installer.get_manifest())
     )
 
     shutil.rmtree(temp_dir, ignore_errors=True)
 
-    return {
-      "message": "success",
-      "result": result,
-    }
+    return {"message": "success", "result": result}
 
   except HTTPException:
     raise
@@ -400,10 +482,20 @@ async def confirm_install_app(
 # ---------------------- Uninstall App
 @router.get("/uninstall")
 async def uninstall_app(
-  app_name: str,
-  keep_data: bool = False,
-  core=Depends(check_permission),
+  app_name: str, keep_data: bool = False, core=Depends(check_permission)
 ):
+  """Implement uninstall app behavior for this module. This is an async operation and must be awaited.
+
+  Args:
+    app_name (str: supplied by the caller).
+    keep_data (bool: supplied by the caller).
+    core (type not declared: supplied by the caller).
+
+  Side Effects:
+    uses asynchronous tasks, waits, or synchronization.
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   srv = router.get_srv()
 
   try:
@@ -411,12 +503,7 @@ async def uninstall_app(
 
     # Notify all connected clients after uninstalling.
     asyncio.create_task(
-      core.broadcast_to_clients(
-        "app:uninstalled",
-        {
-          "name": app_name,
-        },
-      )
+      core.broadcast_to_clients("app:uninstalled", {"name": app_name})
     )
 
     return srv.ok()
@@ -430,10 +517,15 @@ async def uninstall_app(
 
 # ---------------------- Preview Package
 @router.get("/preview/{temp_id}/{path:path}")
-def get_file(
-  temp_id: str,
-  path: str,
-):
+def get_file(temp_id: str, path: str):
+  """Retrieve or resolve get file from the current state or supplied inputs.
+
+  Args:
+    temp_id (str: supplied by the caller).
+    path (str: supplied by the caller).
+
+  Returns:
+    A value produced by the implementation; no explicit return annotation is present."""
   srv = router.get_srv()
 
   try:
@@ -442,16 +534,9 @@ def get_file(
     if not temp_dir.exists():
       srv.exception(404, "Package not found")
 
-    extracted_path = next(
-      path
-      for path in temp_dir.iterdir()
-      if path.is_dir()
-    )
+    extracted_path = next(path for path in temp_dir.iterdir() if path.is_dir())
 
-    return file_response(
-      extracted_path,
-      path,
-    )
+    return file_response(extracted_path, path)
 
   except HTTPException:
     raise

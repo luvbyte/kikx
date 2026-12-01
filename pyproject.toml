@@ -1,0 +1,32 @@
+[project]
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+addopts = "-ra"
+testpaths = ["tests"]
+pythonpath = ["kikx"]
+
+[tool.coverage.run]
+branch = true
+source = ["kikx"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+indent-width = 2
+exclude = ["venv", ".venv", "build", "dist"]
+
+[tool.ruff.lint]
+select = ["E", "F", "B"]
+ignore = ["E501", "B008", "B007", "B905"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+skip-magic-trailing-comma = true
+docstring-code-format = true
